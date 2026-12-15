@@ -354,6 +354,8 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "internet": False,
         "email": False,
         "outros_drives": False,
+        "dia_a_dia": False,
+        "tela": False,
     }
     _sem_erros(m)
     m.fechar()
@@ -624,3 +626,94 @@ def test_pagina_fora_do_app_nao_quebra(navegador: Any, pastas: dict[str, Path]) 
     assert "fora do app" in pg.evaluate("document.getElementById('cfg-chave-res').textContent")
     pg.close()
     assert not erros, erros
+
+
+def test_botao_de_mudo_liga_desliga_e_mostra_na_pilula(abrir: Any, pastas: dict[str, Path]) -> None:
+    from jarvis import mudo
+
+    _configurar(pastas)
+    m = abrir()
+    assert m.ate("window.document.getElementById('pilula-texto').textContent !== ''")
+    assert m.visivel("#btn-mudo")
+    m.pg.evaluate("window.jarvis.setState('listening')")
+    m.pg.click("#btn-mudo")
+    assert m.ate("document.getElementById('btn-mudo').getAttribute('aria-pressed') === 'true'")
+    assert mudo.ativo() is True
+    assert m.texto("pilula-texto") == "microfone no mudo"
+    m.pg.click("#btn-mudo")
+    assert m.ate("document.getElementById('btn-mudo').getAttribute('aria-pressed') === 'false'")
+    assert mudo.ativo() is False
+    assert m.texto("pilula-texto") != "microfone no mudo"
+
+
+def test_engrenagem_testar_som_e_barra_do_microfone(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Aba Geral > Som: "Testar som" toca a frase gravada; a barra mostra o microfone."""
+    _configurar(pastas)
+    m = abrir()
+    assert m.ate("window.document.getElementById('pilula-texto').textContent !== ''")
+    m.pg.evaluate("window.jarvis.setState('listening')")
+    m.pg.click("#btn-config")
+    assert m.visivel("#cfg-testar-som") and m.visivel("#cfg-medidor")
+    m.pg.click("#cfg-testar-som")
+    assert m.ate("document.getElementById('cfg-som-res').textContent.startsWith('Ouviu a frase?')")
+    assert m.texto("cfg-som-res") == "Ouviu a frase? Se não, confira o volume e o fone."
+    assert m.tocados and m.tocados[-1] > 48_000  # alguns segundos de audio gravado
+    # Jarvis ligado: a barra segue o que ele ouve (sem abrir outro microfone)
+    m.pg.evaluate("window.jarvis.setLevel(0.3)")
+    assert m.ate("Number(document.getElementById('cfg-medidor').getAttribute('aria-valuenow')) > 0")
+    m.pg.click("#cfg-testar-mic")
+    assert m.ate("document.getElementById('cfg-som-res').textContent.includes('veja a barra')")
+    assert m.microfone.abertos == 0
+    m.pg.click("#config-fechar")
+    assert not m.visivel("#config")
+    _sem_erros(m)
+
+
+def test_engrenagem_testar_microfone_com_jarvis_parado(abrir: Any, pastas: dict[str, Path]) -> None:
+    _configurar(pastas)
+    m = abrir()
+    assert m.ate("window.document.getElementById('pilula-texto').textContent !== ''")
+    m.ctrl.parar(3)
+    m.pg.evaluate("window.jarvis.setState('idle')")
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-testar-mic")
+    assert m.ate("Number(document.getElementById('cfg-medidor').getAttribute('aria-valuenow')) > 0")
+    assert m.microfone.abertos == 1
+    m.pg.click("#config-fechar")  # fechar a engrenagem desliga o teste
+    assert m.ate("true", 600)
+    assert m.microfone.abertos == 0
+
+
+def test_aviso_de_versao_nova_link_agora_nao_e_engrenagem(
+    abrir: Any, pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saiu versao nova: aviso discreto, "ver novidades" abre SO a Release, "agora não" some."""
+    from jarvis import atualizacao
+
+    url = "https://github.com/mateusmirandaia/jarvis/releases/tag/v1.10.0"
+    monkeypatch.setattr(atualizacao, "buscar", lambda *a, **k: atualizacao.VersaoNova("1.10", url))
+    _configurar(pastas)
+    m = abrir()
+    assert m.ate("!document.getElementById('aviso-versao').hidden")
+    assert m.texto("aviso-versao-texto") == "Saiu o Jarvis 1.10 —"
+    m.pg.click("#btn-versao-ver")
+    assert m.ate("document.getElementById('aviso-versao').hidden")
+    assert m.ate("true", 300) and m.links == [url]
+    # pagina tentando injetar HTML ou versao estranha: nada aparece
+    m.pg.evaluate("window.jarvis.avisoVersao('<img src=x onerror=alert(1)>')")
+    m.pg.evaluate("window.jarvis.avisoVersao({versao: '9.0'})")
+    assert m.pg.evaluate("document.getElementById('aviso-versao').hidden")
+    # "agora não"
+    m.janela.on_versao_nova("1.10")
+    assert m.ate("!document.getElementById('aviso-versao').hidden")
+    m.pg.click("#btn-versao-depois")
+    assert m.ate("document.getElementById('aviso-versao').hidden")
+    assert m.links == [url]
+    # engrenagem > Sobre: desligar a verificacao grava a preferencia
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-sobre")
+    assert m.pg.is_checked("#cfg-aviso-versao")
+    m.pg.uncheck("#cfg-aviso-versao")
+    assert m.ate("document.getElementById('cfg-sobre-res').classList.contains('ok')")
+    assert preferencias.carregar()["verificar_versao"] is False
+    _sem_erros(m)

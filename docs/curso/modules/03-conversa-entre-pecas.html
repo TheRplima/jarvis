@@ -58,7 +58,7 @@
           </div>
         </div>
 
-        <p>Do lado do Python, o rádio tem <strong>só 17 botões</strong>. Eles vêm de uma lista fixa, <code>METODOS_PUBLICOS</code>, e a <code>ponte_js</code> monta um objeto que não tem mais nada.</p>
+        <p>Do lado do Python, o rádio tem <strong>só 18 botões</strong>. Eles vêm de uma lista fixa, <code>METODOS_PUBLICOS</code>, e a <code>ponte_js</code> monta um objeto que não tem mais nada.</p>
 
         <div class="translation-block animate-in">
           <div class="translation-code">
@@ -75,21 +75,21 @@
               <p class="tl">Crie na hora um tipo de objeto vazio chamado PonteJs, com espaço só para os nomes da lista.</p>
               <p class="tl">Fabrique um rádio desse tipo.</p>
               <p class="tl">Para cada nome da lista fechada:</p>
-              <p class="tl">ligue esse botão ao <span class="term" data-definition="Método é uma função que pertence a um objeto. A ApiJs tem 17 métodos que a janela pode chamar, como testar_chave e salvar_visual.">método</span> de mesmo nome da ApiJs (que fica escondida).</p>
+              <p class="tl">ligue esse botão ao <span class="term" data-definition="Método é uma função que pertence a um objeto. A ApiJs tem 18 métodos que a janela pode chamar, como testar_chave e salvar_visual.">método</span> de mesmo nome da ApiJs (que fica escondida).</p>
               <p class="tl">Entregue esse rádio ao pywebview. A ApiJs em si nunca vai para a página.</p>
             </div>
           </div>
         </div>
 
         <div style="display:flex; flex-wrap:wrap; gap: var(--space-2); margin: var(--space-6) 0;">
-          <code class="badge-code">abrir_link</code><code class="badge-code">amostra_voz</code><code class="badge-code">aplicar_configuracao</code><code class="badge-code">concluir_configuracao</code><code class="badge-code">elevenlabs_desligar</code><code class="badge-code">elevenlabs_listar_vozes</code><code class="badge-code">elevenlabs_salvar</code><code class="badge-code">elevenlabs_testar</code><code class="badge-code">estado_config</code><code class="badge-code">microfone_iniciar</code><code class="badge-code">microfone_parar</code><code class="badge-code">permissoes_estado</code><code class="badge-code">salvar_chave</code><code class="badge-code">salvar_permissoes</code><code class="badge-code">salvar_preferencias</code><code class="badge-code">salvar_visual</code><code class="badge-code">testar_chave</code>
+          <code class="badge-code">abrir_link</code><code class="badge-code">amostra_voz</code><code class="badge-code">aplicar_configuracao</code><code class="badge-code">concluir_configuracao</code><code class="badge-code">elevenlabs_desligar</code><code class="badge-code">elevenlabs_listar_vozes</code><code class="badge-code">elevenlabs_salvar</code><code class="badge-code">elevenlabs_testar</code><code class="badge-code">estado_config</code><code class="badge-code">microfone_iniciar</code><code class="badge-code">microfone_mudo</code><code class="badge-code">microfone_parar</code><code class="badge-code">permissoes_estado</code><code class="badge-code">salvar_chave</code><code class="badge-code">salvar_permissoes</code><code class="badge-code">salvar_preferencias</code><code class="badge-code">salvar_visual</code><code class="badge-code">testar_chave</code>
         </div>
 
         <div class="callout callout-warning">
           <div class="callout-icon">🔒</div>
           <div class="callout-content">
             <strong class="callout-title">Por que tanto cuidado?</strong>
-            <p>O pywebview executa <em>qualquer</em> nome que a página mandar, até partes internas do Python. Com a fachada, a página só alcança os 17 botões. Nenhum deles devolve a chave: no máximo os 4 últimos caracteres (“…abcd”).</p>
+            <p>O pywebview executa <em>qualquer</em> nome que a página mandar, até partes internas do Python. Com a fachada, a página só alcança os 18 botões. Nenhum deles devolve a chave: no máximo os 4 últimos caracteres (“…abcd”).</p>
           </div>
         </div>
       </section>

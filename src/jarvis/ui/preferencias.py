@@ -19,6 +19,7 @@ import logging
 import os
 import sys
 import tempfile
+import threading
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -132,6 +133,16 @@ def atualizar(alteracoes: dict[str, Any], caminho: Path | None = None) -> bool:
     Returns:
         True se salvou; False se a gravacao falhar.
     """
+    # Ler-alterar-gravar sob trava: a verificacao de versao (thread propria) grava a data
+    # enquanto a janela pode estar gravando permissoes; sem a trava, uma apagaria a outra.
+    with _TRAVA_GRAVAR:
+        return _atualizar(alteracoes, caminho)
+
+
+_TRAVA_GRAVAR = threading.RLock()
+
+
+def _atualizar(alteracoes: dict[str, Any], caminho: Path | None) -> bool:
     temporario: str | None = None
     try:
         arquivo = caminho or caminho_preferencias()

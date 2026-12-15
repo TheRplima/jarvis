@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 0.9.0 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 1.0.0 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz
@@ -123,7 +123,7 @@ a aba **Chave do Google** usa isso para avisar que trocar a chave ali não muda 
  orb.html (JavaScript)                       Python
  ---------------------                       ------
  window.pywebview.api.<método>(...)  ---->   PonteJs (ponte_js)  ---->  ApiJs (api_config.py)
-                                             só os 17 métodos           |-- verificacao.py (testa chaves)
+                                             só os 22 métodos           |-- verificacao.py (testa chaves)
                                                                         |-- armazenamento.py (.env do usuário)
                                                                         |-- preferencias.py (preferencias.json)
                                                                         |-- vozes.py (amostras)
@@ -137,10 +137,11 @@ a aba **Chave do Google** usa isso para avisar que trocar a chave ali não muda 
   isso a janela não recebe a `ApiJs`, e sim `ponte_js(api)`: uma classe `PonteJs` sem
   atributos (`__slots__ = ()`) que só tem as funções de `METODOS_PUBLICOS` e guarda a `ApiJs`
   na closure. Um teste garante que esses são os únicos métodos públicos.
-- Os 17 métodos: `abrir_link`, `amostra_voz`, `aplicar_configuracao`, `concluir_configuracao`,
-  `elevenlabs_desligar`, `elevenlabs_listar_vozes`, `elevenlabs_salvar`, `elevenlabs_testar`,
-  `estado_config`, `microfone_iniciar`, `microfone_parar`, `permissoes_estado`, `salvar_chave`,
-  `salvar_permissoes`, `salvar_preferencias`, `salvar_visual`, `testar_chave`.
+- Os 22 métodos: `abrir_link`, `abrir_novidades`, `amostra_voz`, `aplicar_configuracao`,
+  `aviso_versao`, `concluir_configuracao`, `elevenlabs_desligar`, `elevenlabs_listar_vozes`,
+  `elevenlabs_salvar`, `elevenlabs_testar`, `estado_config`, `microfone_iniciar`,
+  `microfone_mudo`, `microfone_parar`, `olhar_tela`, `permissoes_estado`, `salvar_chave`,
+  `salvar_permissoes`, `salvar_preferencias`, `salvar_visual`, `testar_chave`, `testar_som`.
 - Todo método é embrulhado por `_seguro`: nenhum levanta exceção para o JavaScript; erro vira
   `{"ok": False, "mensagem": ...}` (ou `False`). Nenhum devolve ou registra uma chave: só
   `chave_final` (`…abcd`, os 4 últimos caracteres).
@@ -257,7 +258,7 @@ orb.html ----------------------------------------------------------------> monta
 4. Cada `visuais/<id>.js` chama `JarvisVisuais.registrar({id, nome, descricao, paleta, hud,
    criar()})`. A lista oficial de ids é `preferencias.VISUAIS`, e um teste garante que cada id
    tem o seu `.js` e vice-versa.
-5. Quando a pessoa escolhe um visual, a página chama `salvar_visual(id)` (um dos 17 métodos da
+5. Quando a pessoa escolhe um visual, a página chama `salvar_visual(id)` (um dos 22 métodos da
    ponte): ele valida o id e grava de forma atômica, sem apagar outras chaves. Nunca levanta
    erro: devolve `False`.
 
@@ -317,7 +318,7 @@ lógica de voz.
 | `jarvis/os_integration/shortcut.py` | `create_desktop_shortcut()`: cria `Jarvis.lnk` na Área de Trabalho apontando para o `pythonw.exe` do ambiente (`-m jarvis --modo orb`). Nunca sobrescreve. (O instalador cria os próprios atalhos.) |
 | `jarvis/os_integration/windows.py` | Tudo que fala direto com o Windows: listar janelas do Alt+Tab, fechar janela (WM_CLOSE), encerrar processo, caixa de confirmação Sim/Não, caixa de mensagem, instância única, abrir com o programa padrão. Fora do Windows, devolve valores seguros. |
 | `jarvis/ui/orb_window.py` | `montar_config()` e `montar_html()` (injeção da configuração e dos visuais) e `OrbWindow`: janela do pywebview (WebView2, 1280x760, mínimo 900x600) que implementa o `AssistantObserver`, recebe `on_mic_teste`/`on_aviso_chave` e envia tudo pela fila. Nunca derruba o assistente se a janela falhar. |
-| `jarvis/ui/api_config.py` | `ApiJs` (os 17 métodos que a página chama, incluindo `permissoes_estado` e `salvar_permissoes`), `estado_config()` (resumo sem chaves) e `ponte_js()` (a fachada que o pywebview recebe). |
+| `jarvis/ui/api_config.py` | `ApiJs` (os 22 métodos que a página chama, incluindo `permissoes_estado`, `salvar_permissoes`, `microfone_mudo`, `testar_som`, `olhar_tela` e o aviso de versão), `estado_config()` (resumo sem chaves) e `ponte_js()` (a fachada que o pywebview recebe). |
 | `jarvis/ui/orb.html` | A "casca" da janela: assistente de 6 passos (com o passo Permissões), engrenagem com 5 abas (com a aba Permissões), tela de escolha com prévias, botão "Trocar visual", aviso "Atualizar chave", painel (conversa, volume, latência, camadas, atividade) e legenda. Sem bibliotecas nem internet. |
 | `jarvis/ui/visuais/*.js` | Um arquivo por visual (`galaxia`, `globo`, `cortex`, `reator`, `holograma`, `mapa`, `esfera`, `aura`, `cerebro`), em Canvas 2D puro. Cada um reage aos 5 estados e ao volume. |
 | `jarvis/ui/preferencias.py` | `preferencias.json`: `VISUAIS`, `VISUAL_PADRAO`, chaves `visual`, `voz`, `nome`, `fone`, `configurado`, `fonte_voz`, `elevenlabs_voz_nome`, `permissoes`; `carregar()`, `atualizar()` e `salvar_visual()` (atômicos, nunca levantam), `nome_valido()`, `visual_inicial()`. Arquivo em `%APPDATA%\Jarvis\` no Windows ou `~/.config/jarvis/` nos outros. |
@@ -331,11 +332,17 @@ lógica de voz.
 | `jarvis/assistants/text_assistant.py` | `TextAssistant`: chat no terminal com as mesmas ferramentas e fallback de modelo. |
 | `jarvis/tools/__init__.py` | `ToolRegistry`: cria as classes, aplica o `safe_tool` e a **checagem de permissão na hora da chamada**, protege a pasta do projeto **e** a pasta do usuário (`%APPDATA%\Jarvis`), expõe `functions`, `names`, `get()`, `timeout_for()`. |
 | `jarvis/tools/security.py` | `PathGuard` (atalhos "área de trabalho", "documentos", "downloads"; pastas protegidas), processos protegidos, extensões executáveis, `normalize()`. |
-| `jarvis/tools/permissoes.py` | Modelo das permissões (`arquivos` em 4 níveis, `apps`, `internet`, `email`, `outros_drives`), padrão tudo desligado, mapa ferramenta → exigência (ferramenta fora do mapa = bloqueada), mensagens e a lista "Sempre bloqueado" do painel. |
+| `jarvis/tools/permissoes.py` | Modelo das permissões (`arquivos` em 4 níveis, `apps`, `internet`, `email`, `outros_drives`, `dia_a_dia`, `tela`), padrão tudo desligado, mapa ferramenta → exigência (ferramenta fora do mapa = bloqueada), mensagens e a lista "Sempre bloqueado" do painel. |
 | `jarvis/tools/office_tools.py` | `draft_email`: `mailto:` quando cabe, senão `.eml` com `X-Unsent: 1` em `Documentos\Jarvis\Rascunhos`. Nunca envia. |
 | `jarvis/tools/system_tools.py` | `current_time`. |
 | `jarvis/tools/app_tools.py` | `list_open_apps`, `open_app`, `close_app`. |
-| `jarvis/tools/web_tools.py` | `open_website`, `web_search`. |
+| `jarvis/tools/web_tools.py` | `open_website`, `web_search`, `read_webpage`, `search_web_results`. |
+| `jarvis/tools/web_read.py` e `jarvis/tools/net_guard.py` | Leitura de páginas e PDFs da internet em texto (sem JavaScript nem cookies, com limites de tamanho e tempo) e a guarda de rede: só internet pública, conecta direto no IP já conferido (contra DNS rebinding) e confere cada redirecionamento. O texto volta marcado como conteúdo externo. Baseado no PR #1 de douglas13091982-bit. |
+| `jarvis/tools/lembrete_tools.py`, `jarvis/lembretes.py`, `jarvis/anotacoes.py`, `jarvis/notificacao.py` | Lembretes e timers (agenda persistente em `lembretes.json`, thread com relógio injetável, aviso falado pela sessão Live e notificação do Windows) e anotações num arquivo de texto do próprio Jarvis (apagar exige confirmação). |
+| `jarvis/tools/media_tools.py` | `change_volume` e `control_media` pelas teclas de mídia do Windows (som do computador, não o microfone do Jarvis). |
+| `jarvis/tools/tela_tools.py` e `jarvis/tela.py` | `look_at_screen`: captura GDI da tela em memória (PNG, até 1280 px), limite de frequência e envio único para a sessão Live. Nada é gravado em disco. |
+| `jarvis/atualizacao.py` | Aviso de versão nova: consulta a Release mais recente no GitHub no máximo 1 vez por dia, compara versões e só aceita links de `github.com/mateusmirandaia/jarvis`. Nunca baixa nada. |
+| `jarvis/assistants/buffer_fala.py` | Pré-buffer da fala (`JARVIS_PREBUFFER_MS`) e preenchimento com silêncio limpo quando falta áudio no meio. |
 | `jarvis/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |
 | `scripts/gerar_amostras_voz.py` | Gera as amostras das 8 vozes com o TTS do Gemini (uma vez; pula as que existem; nunca mostra a chave). |
 | `packaging/` | `jarvis_entry.py` (ponto de entrada), `jarvis.spec` (PyInstaller), `jarvis.iss` (Inno Setup) e `build.ps1` (faz tudo e mostra o SHA-256). |
@@ -344,7 +351,7 @@ lógica de voz.
 
 - **Lista fechada.** A IA só enxerga as ferramentas registradas no `ToolRegistry`. Ação nova =
   método novo + nome em `TOOL_NAMES` + teste. A página da janela também tem a sua lista
-  fechada: os 17 métodos da `PonteJs`.
+  fechada: os 22 métodos da `PonteJs`.
 - **Configuração sem arquivo.** Quem não é programador nunca precisa abrir um `.env`: a janela
   testa e grava as chaves em `%APPDATA%\Jarvis\.env` e as escolhas em `preferencias.json`,
   fora da pasta do programa (sobrevivem a atualizações e reinstalações).

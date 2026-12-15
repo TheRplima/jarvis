@@ -384,7 +384,9 @@ def test_registro_tem_as_ferramentas_novas_embrulhadas(tmp_path: Path) -> None:
         assert func is not None and func.__name__ == nome
         assert getattr(func, "__wrapped__", None) is not None  # safe_tool
         assert func.__doc__ and "Args:" in func.__doc__
-    assert registro.names[-3:] == ["read_file", "write_word_document", "draft_email"]
+    nomes = registro.names
+    ordem = [nomes.index(n) for n in ("read_file", "write_word_document", "draft_email")]
+    assert ordem == sorted(ordem)
 
 
 def test_registro_assinaturas_do_contrato(tmp_path: Path) -> None:

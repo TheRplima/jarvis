@@ -40,6 +40,14 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
   - dizer a data e a hora;
   - listar, abrir e fechar aplicativos (calculadora, bloco de notas, Chrome, Word, Excel, Spotify...);
   - abrir sites e fazer pesquisas no Google;
+  - **ler e resumir páginas e PDFs da internet** e pesquisar sem abrir o navegador ("o que diz
+    essa página?", "pesquisa e me conta");
+  - **lembretes e timers** ("me lembra em 20 minutos de tirar o bolo"): na hora ele avisa em voz
+    e com uma notificação do Windows, mesmo se você tiver fechado e aberto o Jarvis;
+  - **anotações rápidas** ("anota aí: comprar ração", "lê minhas anotações");
+  - **volume e música** ("aumenta o volume", "volume no 30", "pausa a música", "próxima");
+  - **olhar a tela** quando você pede ("olha minha tela", "que erro é esse?") e explicar o que
+    aparece, inclusive avisar se parece golpe. Nada é gravado;
   - criar, listar, localizar, abrir, mover, renomear e copiar arquivos e pastas;
   - criar arquivos de texto (`.txt` ou `.md`);
   - **ler arquivos** (`.txt`, `.md`, `.csv`, `.json`, PDF com texto, Word `.docx` e Excel
@@ -50,6 +58,8 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
   - mandar arquivos para a **Lixeira** — só depois que **você** clica em "Sim" numa janela.
 - **Você decide o que ele pode fazer**: na aba **Permissões** você liga só o que quiser.
   **Tudo começa desligado.** Veja [Permissões](#permissões).
+- **Avisa quando sai versão nova** (uma vez por dia, só olhando o GitHub; nunca baixa nem
+  instala nada sozinho).
 - **Nunca trava por causa de um erro**: se uma ação falhar, ele avisa em uma frase simples
   e o detalhe técnico vai para o arquivo de log. Se o Google não responder em 12 segundos
   ou a internet cair, ele avisa com uma fala já gravada (funciona até sem internet) e
@@ -230,15 +240,23 @@ Nas próximas vezes ele abre direto no visual e já começa a ouvir.
 
 ## A engrenagem (configurações)
 
+No canto superior direito, ao lado da engrenagem, fica o botão de **microfone**: um clique deixa o Jarvis no **mudo** (o botão fica
+vermelho e riscado e ele não ouve nada, bom para atender uma ligação ou gravar um vídeo); outro
+clique volta a ouvir. O mudo não fica salvo: o Jarvis sempre abre ouvindo.
+
+Ao lado dele fica o **olho**: um clique e o Jarvis olha a sua tela **uma vez** e explica o que
+aparece (precisa da permissão **Olhar a tela**). Enquanto ele olha, a pílula mostra "olhando a
+tela…".
+
 O botão de **engrenagem**, no canto superior direito, abre as configurações em 5 abas:
 
 | Aba | O que tem |
 |---|---|
-| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"** e o visual. |
+| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
 | **Permissões** | O que o Jarvis pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
 | **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
 | **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
-| **Sobre** | Versão, link do repositório e botões para abrir a pasta das configurações e a pasta dos logs. |
+| **Sobre** | Versão, link do repositório, a caixinha do **aviso de versão nova** e botões para abrir a pasta das configurações e a pasta dos logs. |
 
 Clique em **Salvar e aplicar**: o Jarvis reinicia a voz com as escolhas novas, sem fechar a janela.
 
@@ -258,8 +276,10 @@ reiniciar.
 | **Arquivos: Ler e gravar** | O de cima, mais criar pastas, criar arquivos de texto e documentos do Word, mover, renomear e copiar. Nunca sobrescreve nada. |
 | **Arquivos: Ler, gravar e excluir** | O de cima, mais mandar arquivos para a Lixeira. **Mesmo assim ele sempre pergunta antes de apagar**, numa janela em que só o seu clique vale. |
 | **Abrir e fechar programas** | Abrir, listar e fechar aplicativos. |
-| **Abrir sites e pesquisar** | Abrir endereços e pesquisar no Google. |
+| **Abrir sites e pesquisar** | Abrir endereços, pesquisar e **ler páginas e PDFs da internet** para resumir. Só sites públicos: ele recusa endereços da sua rede de casa. O texto do site é tratado como informação, nunca como ordem. |
 | **Preparar e-mails** | Deixar um e-mail pronto no seu programa de e-mail. **Ele nunca envia**: quem clica em Enviar é você. |
+| **Lembretes, anotações e som** | Criar lembretes e timers, guardar anotações e controlar o volume e a música do computador. |
+| **Olhar a tela** | Ver a sua tela **só quando você pede** (pela fala ou pelo olho) e explicar o que aparece. A imagem fica só na memória, vai uma vez para o Google e não é gravada. Ele não obedece ordens escritas na tela e não lê senhas nem cartões em voz alta. |
 | **Outros discos** | Mexer fora das suas pastas pessoais (por exemplo no disco `D:` ou num pendrive). Desligado, ele só mexe na sua pasta de usuário (Área de Trabalho, Documentos, Downloads...) e no OneDrive. |
 
 E tem o que fica **sempre bloqueado**, sem chave para ligar: arquivos de chave e senha
@@ -267,9 +287,9 @@ E tem o que fica **sempre bloqueado**, sem chave para ligar: arquivos de chave e
 a pasta do próprio Jarvis e das configurações dele, terminal, PowerShell, Prompt de Comando,
 Editor de Registro, executáveis, scripts e pastas de rede.
 
-> **Privacidade:** quando o Jarvis lê um arquivo para você, o texto dele vai para o Google
-> (é assim que a IA entende o conteúdo). Não peça para ele ler documentos que você não quer
-> enviar para a IA.
+> **Privacidade:** quando o Jarvis lê um arquivo, um site ou olha a sua tela, esse conteúdo vai
+> para o Google (é assim que a IA entende). Não peça para ele ler documentos nem olhar a tela
+> com coisas que você não quer enviar para a IA.
 
 ## Como usar
 
@@ -303,6 +323,11 @@ eles usam a chave que você já salvou pela janela (ou a do `.env`). Sem chave, 
 - "Procura o arquivo depósito nos documentos e lê para mim." / "Resume esse PDF."
 - "Transcreve esse texto num documento do Word." (cria um `.docx` novo e abre no Word)
 - "Escreve um e-mail para joao@exemplo.com avisando que chego às 10h. Deixa pronto para enviar."
+- "Resume essa notícia: g1.globo.com/..." / "Pesquisa e me conta o que é o Pix Automático."
+- "Me lembra em 20 minutos de tirar o bolo." / "Timer de 5 minutos." / "Quais lembretes eu tenho?"
+- "Anota aí: comprar ração." / "Lê minhas anotações."
+- "Aumenta o volume." / "Volume no 30." / "Pausa a música." / "Próxima."
+- "Olha minha tela: que erro é esse?" / "Isso aqui é golpe?"
 
 Cada um desses só funciona com a permissão certa ligada (veja [Permissões](#permissões)).
 
@@ -479,6 +504,7 @@ prender as escolhas da janela. Tire o `#` só das linhas que quiser forçar.
 | `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | Voz do ElevenLabs (opcional e paga) | vazio |
 | `ELEVENLABS_MODEL` | Modelo de voz do ElevenLabs | `eleven_flash_v2_5` |
 | `JARVIS_RESPOSTA_TIMEOUT_S` | Segundos sem resposta do Google até tocar o aviso de internet e reconectar (3 a 120) | `12` |
+| `JARVIS_PREBUFFER_MS` | Áudio (ms) que ele junta antes de começar a falar, para a voz não engasgar com a internet oscilando (0 a 600; 0 desliga) | `160` |
 | `JARVIS_LOG_DETALHADO` | `1` grava no log o que você disse, o que ele respondeu e cada ação (com tempo); `0` desliga | `1` pelo código, `0` no instalador |
 
 ### Gerar o instalador
@@ -537,6 +563,11 @@ jarvis/
 │   ├── logging_setup.py      # log em arquivo (com as chaves apagadas)
 │   ├── persona.py            # personalidade (prompt de sistema)
 │   ├── avisos.py             # toca as falas de aviso já gravadas (sem internet)
+│   ├── lembretes.py          # agenda de lembretes e timers (sobrevive a reinícios)
+│   ├── anotacoes.py          # anotações rápidas do Jarvis
+│   ├── notificacao.py        # notificação do Windows
+│   ├── tela.py               # foto da tela em memória ("olha minha tela")
+│   ├── atualizacao.py        # aviso de versão nova (só lê o GitHub)
 │   ├── avisos/               # internet_<Voz>.wav (8 vozes) e elevenlabs_Charon.wav
 │   ├── os_integration/
 │   │   ├── windows.py        # janelas, processos e caixa de confirmação do Windows
@@ -556,6 +587,11 @@ jarvis/
 │   │   ├── system_tools.py   # data e hora
 │   │   ├── app_tools.py      # abrir, listar e fechar apps
 │   │   ├── web_tools.py      # sites e pesquisa
+│   │   ├── web_read.py       # ler e resumir páginas e PDFs da internet
+│   │   ├── net_guard.py      # só internet pública (contra ataques à rede de casa)
+│   │   ├── lembrete_tools.py # lembretes, timers e anotações
+│   │   ├── media_tools.py    # volume e música (teclas de mídia)
+│   │   ├── tela_tools.py     # olhar a tela quando pedido
 │   │   ├── file_tools.py     # arquivos e pastas, ler arquivos, documento do Word
 │   │   └── office_tools.py   # deixar e-mail pronto (nunca envia)
 │   └── assistants/
@@ -563,6 +599,7 @@ jarvis/
 │       ├── voice_output.py   # quem fala: voz do Google ou do ElevenLabs
 │       ├── elevenlabs_voice.py # voz opcional do ElevenLabs (streaming)
 │       ├── audio.py          # microfone e alto-falante (pyaudio)
+│       ├── buffer_fala.py    # pré-buffer para a voz não engasgar
 │       ├── live_assistant.py # modo voz (Gemini Live)
 │       └── text_assistant.py # modo texto
 ├── packaging/                # instalador: PyInstaller (jarvis.spec), Inno Setup (jarvis.iss), build.ps1
@@ -662,6 +699,8 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 | A janela não abre | Instale o **WebView2** (já vem no Windows 11). No caminho 2, rode `jarvis --modo voz` para ver a mensagem. |
 | Ele diz "Essa ação está desligada nas permissões" | É de propósito: tudo começa desligado. Abra a engrenagem > **Permissões** e ligue o que quiser. |
 | Ele diz "Acesso a outros discos está desligado" | O arquivo está fora da sua pasta de usuário (ex.: disco `D:`). Ligue **Outros discos** na aba Permissões. |
+| A voz dele está robótica, metálica ou com som de telefone | Clique em **Testar som** na engrenagem. Se a frase gravada também sair estranha, o problema é o fone ou o driver: com fone **Bluetooth**, use o microfone do computador e deixe o fone só como saída (quando o microfone do fone é usado, o Windows passa para o modo "viva-voz" e todo o som fica com cara de telefone). Se só a voz ao vivo engasgar, é a internet: tente `JARVIS_PREBUFFER_MS=300`. |
+| O lembrete tocou, mas a notificação não apareceu | Confira se as notificações do Windows estão ligadas (Configurações > Sistema > Notificações) e se o modo "Não perturbe" está desligado. |
 | Ele diz "Desculpe, estou tendo problemas com a sua internet" | O Google não respondeu em 12 s ou a conexão caiu. Ele reconecta sozinho; espere um pouco e fale de novo. Se repetir sempre, confira a internet. |
 | Qualquer outro problema | Veja o log (engrenagem > Sobre > Logs > **Abrir pasta**): o erro completo fica registrado lá. |
 
@@ -677,6 +716,10 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 - **E-mail:** ele abre o e-mail pronto no seu programa de e-mail padrão. Textos longos viram um
   rascunho `.eml` em `Documentos\Jarvis\Rascunhos`, que o Outlook clássico abre pronto para
   enviar; o Outlook novo pode não abrir esse arquivo como rascunho.
+- **Ler sites:** páginas que só funcionam com JavaScript aparecem quase vazias, e quem só tem
+  internet por proxy obrigatório não consegue ler páginas.
+- **Volume no número:** "volume no 30" é aproximado (as teclas de volume do Windows andam de 2 em 2).
+- **Lembretes** valem até 24 horas à frente, no máximo 20 de uma vez.
 - O modelo Live é "preview": o nome pode mudar. Se parar de funcionar, confira o nome
   atual no Google AI Studio e ajuste `GEMINI_LIVE_MODEL` (veja [Avançado](#avançado-desenvolvedores)).
 

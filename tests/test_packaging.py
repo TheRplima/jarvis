@@ -354,3 +354,27 @@ def test_chave_da_pasta_do_usuario_e_placeholder(
     assert gerador.carregar_chave(tmp_path / "projeto") == ("", "")
     (usuario / ".env").write_text(f"GEMINI_API_KEY={CHAVE_FALSA}\n", encoding="utf-8")
     assert gerador.carregar_chave(tmp_path / "projeto")[0] == CHAVE_FALSA
+
+
+def test_carregar_chave_le_a_raiz_do_projeto_na_hora(
+    gerador: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Trocar RAIZ_PROJETO vale na hora (antes o padrao ficava preso e lia o .env real)."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(gerador, "pasta_usuario", lambda: tmp_path / "usuario")
+    vazio = tmp_path / "vazio"
+    vazio.mkdir()
+    monkeypatch.setattr(gerador, "RAIZ_PROJETO", vazio)
+    assert gerador.carregar_chave() == ("", "")
+    com_chave = tmp_path / "com_chave"
+    com_chave.mkdir()
+    (com_chave / ".env").write_text("GEMINI_API_KEY=" + "AIza" + "x" * 35 + "\n", encoding="utf-8")
+    monkeypatch.setattr(gerador, "RAIZ_PROJETO", com_chave)
+    assert gerador.carregar_chave()[1] == ".env do projeto"
+
+
+def test_cliente_de_tts_usa_a_api_v1beta(gerador: ModuleType) -> None:
+    """A fala (speech_config) so existe na v1beta; na v1 o Google responde 400."""
+    import inspect
+
+    assert 'api_version="v1beta"' in inspect.getsource(gerador._criar_cliente)

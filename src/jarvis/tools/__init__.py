@@ -20,9 +20,12 @@ from jarvis.logging_setup import registrar_segredos
 from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
 from jarvis.tools.file_tools import FileTools
+from jarvis.tools.lembrete_tools import LembreteTools
+from jarvis.tools.media_tools import MediaTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.system_tools import SystemTools
+from jarvis.tools.tela_tools import TelaTools
 from jarvis.tools.web_tools import WebTools
 
 logger = logging.getLogger(__name__)
@@ -117,6 +120,7 @@ class ToolRegistry:
             outros_drives=self._outros_drives,
         )
         self._apps = AppTools()
+        self._lembretes = LembreteTools()
         files = FileTools(
             self._guard, confirm=confirm, confirm_timeout_s=confirm_timeout_for(settings)
         )
@@ -126,6 +130,9 @@ class ToolRegistry:
             WebTools(),
             files,
             OfficeTools(self._guard),
+            self._lembretes,
+            MediaTools(),
+            TelaTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}
@@ -176,6 +183,11 @@ class ToolRegistry:
     def guard(self) -> PathGuard:
         """Guarda de caminhos compartilhado (pastas do usuario e pastas protegidas)."""
         return self._guard
+
+    @property
+    def agenda(self) -> Any:
+        """Agenda de lembretes do programa (liga o relogio dos lembretes na primeira vez)."""
+        return self._lembretes.agenda
 
     @property
     def app_names(self) -> list[str]:

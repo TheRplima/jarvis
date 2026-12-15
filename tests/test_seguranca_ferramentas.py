@@ -158,7 +158,10 @@ def test_c1_link_com_nome_de_pdf_para_programa_e_recusado(
     programa = home / "Downloads" / "setup.exe"
     programa.write_bytes(b"MZ")
     disfarce = home / "Desktop" / "boleto.pdf"
-    disfarce.symlink_to(programa)
+    try:
+        disfarce.symlink_to(programa)
+    except OSError:
+        pytest.skip("sem permissao para criar link neste sistema (Windows sem modo desenvolvedor)")
     assert FileTools(guarda).open_file(str(disfarce)) == file_tools.MSG_ABRIR_TIPO
     assert shell == []
 
@@ -248,7 +251,10 @@ def test_c2_pasta_com_atalho_para_a_pasta_das_chaves(
 ) -> None:
     pasta = home / "Documents" / "inocente"
     pasta.mkdir()
-    (pasta / "link").symlink_to(chaves, target_is_directory=True)
+    try:
+        (pasta / "link").symlink_to(chaves, target_is_directory=True)
+    except OSError:
+        pytest.skip("sem permissao para criar link neste sistema (Windows sem modo desenvolvedor)")
     r = _ft(guarda).copy_item(str(pasta), "area de trabalho")
     assert r == file_tools.MSG_CONTEM_LINK
     assert not (home / "Desktop" / "inocente").exists()

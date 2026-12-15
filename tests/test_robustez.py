@@ -176,13 +176,18 @@ class SessaoFalsa:
         for item in itens:
             self.caixa.put_nowait(item)
 
-    async def send_realtime_input(self, audio: types.Blob) -> None:
+    async def send_realtime_input(
+        self, audio: types.Blob | None = None, text: str | None = None
+    ) -> None:
+        if text is not None:  # texto no meio da conversa (aviso de reconexao, lembrete)
+            self.textos.append(text)
+            return
         if self.falha_ao_enviar is not None:
             raise self.falha_ao_enviar
         self.audio_enviado += 1
 
-    async def send_client_content(self, turns: Any, turn_complete: bool) -> None:
-        self.textos.append(turns.parts[0].text)
+    # Sem send_client_content de proposito: no Gemini 3.1 Flash Live ele faz a sessao parar de
+    # ouvir o microfone no meio da conversa. Se alguem voltar a usar, estes testes quebram.
 
     async def send_tool_response(self, function_responses: list[Any]) -> None:
         self.respostas.extend(function_responses)

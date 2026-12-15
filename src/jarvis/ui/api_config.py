@@ -17,6 +17,7 @@ import functools
 import logging
 import os
 import sys
+import threading
 import types
 import webbrowser
 from collections.abc import Callable, Mapping
@@ -24,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import urlsplit
 
-from jarvis import __version__, armazenamento, verificacao, vozes
+from jarvis import __version__, armazenamento, atualizacao, avisos, mudo, verificacao, vozes
 from jarvis.config import Settings
 from jarvis.logging_setup import registrar_segredos
 from jarvis.microfone import MSG_EM_USO, TesteMicrofone, tocar_pcm
@@ -54,8 +55,10 @@ PASTAS: tuple[str, ...] = ("pasta_config", "pasta_logs")
 # Nomes exatos do contrato (um teste garante que sao os unicos metodos publicos).
 METODOS_PUBLICOS: tuple[str, ...] = (
     "abrir_link",
+    "abrir_novidades",
     "amostra_voz",
     "aplicar_configuracao",
+    "aviso_versao",
     "concluir_configuracao",
     "elevenlabs_desligar",
     "elevenlabs_listar_vozes",
@@ -63,13 +66,16 @@ METODOS_PUBLICOS: tuple[str, ...] = (
     "elevenlabs_testar",
     "estado_config",
     "microfone_iniciar",
+    "microfone_mudo",
     "microfone_parar",
+    "olhar_tela",
     "permissoes_estado",
     "salvar_chave",
     "salvar_permissoes",
     "salvar_preferencias",
     "salvar_visual",
     "testar_chave",
+    "testar_som",
 )
 
 VOZ_NOME_MAX = 60
@@ -105,6 +111,18 @@ MSG_EL_PRESA = (
 MSG_NAO_INICIOU = "Não consegui iniciar o Jarvis. Veja o log."
 MSG_PERMISSOES = "Permissões inválidas. Feche e abra a engrenagem de novo."
 MSG_PERMISSOES_OK = "Permissões salvas. Já valem agora."
+MSG_SOM_OUVIU = "Ouviu a frase? Se não, confira o volume e o fone."
+MSG_SOM_SEM_AMOSTRA = "Não encontrei a frase gravada para o teste. Reinstale o Jarvis."
+MSG_SOM_FALHOU = (
+    "Não consegui tocar o som. Confira se a caixa de som ou o fone está conectado e se o "
+    "volume do Windows não está no mudo."
+)
+MSG_SOM_TOCANDO = "O teste de som já está tocando."
+MSG_TELA_DESLIGADA = (
+    'Olhar a tela está desligado. Para ligar, abra a engrenagem, vá em Permissões e ligue "Olhar '
+    'a tela".'
+)
+MSG_TELA_SEM_JARVIS = "O Jarvis não está ligado agora. Espere ele conectar e clique de novo."
 
 
 class _Janela(Protocol):
@@ -188,6 +206,8 @@ def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> di
         # Permissoes salvas (sem chave no arquivo = tudo desligado). Veja permissoes_estado().
         "permissoes": permissoes.normalizar(prefs.get(preferencias.CHAVE_PERMISSOES)),
         "versao": __version__,
+        # Aviso de versao nova (so consulta o GitHub; nunca baixa nada). Padrao: ligado.
+        "aviso_versao": atualizacao.ativo(prefs),
         "pasta_config": str(armazenamento.pasta_usuario()),
         "pasta_logs": str(settings.log_file.parent),
         "vozes": vozes.lista_para_janela(),
@@ -242,6 +262,12 @@ class ApiJs:
         self._abrir_url = abrir_url or _abrir_url
         self._abrir_pasta = abrir_pasta or _abrir_pasta
         self._microfone = TesteMicrofone(self._nivel_microfone, modulo_pyaudio=modulo_pyaudio)
+        self._tocando_som = threading.Lock()  # um teste de som por vez (clique duplo)
+        # True enquanto o mudo e so do teste de som; o senhor clicar no mudo durante o teste
+        # passa o controle para ele (o teste nao religa o microfone no fim).
+        self._mudo_do_teste = False
+        self._versao_nova: atualizacao.VersaoNova | None = None
+        self._versao_iniciada = False
 
     def _ligar(
         self, *, controlador: Controlador | None = None, janela: _Janela | None = None
@@ -307,6 +333,43 @@ class ApiJs:
             return {"ok": False, "dados": "", "mensagem": MSG_AMOSTRA}
         return {"ok": True, "dados": dados, "mensagem": ""}
 
+    @_seguro(_falha)
+    def testar_som(self) -> dict[str, Any]:
+        """Toca uma frase curta gravada pelo alto-falante (o mesmo caminho da voz do Jarvis).
+
+        Usa a amostra da voz escolhida (``ui/amostras``), ou a do Charon. Com o Jarvis
+        rodando, o microfone fica no mudo durante o teste (ele nao responde a propria frase).
+        """
+        settings = self._carregar()
+        pcm: bytes | None = None
+        for voz in (settings.voice, vozes.VOZ_PADRAO):
+            caminho = vozes.caminho_amostra(voz)
+            pcm = avisos.ler_pcm(caminho) if caminho is not None else None
+            if pcm:
+                break
+        if not pcm:
+            logger.warning("teste de som sem amostra gravada")
+            return {"ok": False, "mensagem": MSG_SOM_SEM_AMOSTRA}
+        if not self._tocando_som.acquire(blocking=False):
+            return {"ok": False, "mensagem": MSG_SOM_TOCANDO}
+        controlador = self._controlador
+        silenciei = controlador is not None and controlador.rodando and not mudo.ativo()
+        try:
+            if silenciei:
+                self._mudo_do_teste = True
+                mudo.definir(True)
+            logger.info("teste de som iniciado (%.1f s)", avisos.duracao_s(pcm))
+            self._tocar(pcm)
+        except Exception as erro:  # noqa: BLE001 - sem som vira frase simples
+            logger.warning("teste de som falhou: %s", type(erro).__name__)
+            return {"ok": False, "mensagem": MSG_SOM_FALHOU}
+        finally:
+            if silenciei and self._mudo_do_teste:  # o senhor nao mexeu no mudo no meio
+                mudo.definir(False)
+            self._mudo_do_teste = False
+            self._tocando_som.release()
+        return {"ok": True, "mensagem": MSG_SOM_OUVIU}
+
     # --------------------------------------------------------------- microfone
     @_seguro(_falha)
     def microfone_iniciar(self) -> dict[str, Any]:
@@ -317,10 +380,36 @@ class ApiJs:
         ok, mensagem = self._microfone.iniciar()
         return {"ok": ok, "mensagem": mensagem}
 
+    @_seguro(_falha)
+    def microfone_mudo(self, ligado: object) -> dict[str, Any]:
+        """Botao de mudo: ``True`` silencia o microfone do assistente, ``False`` volta a ouvir."""
+        if not isinstance(ligado, bool):
+            return {"ok": False, "mensagem": MSG_DADOS}
+        self._mudo_do_teste = False  # escolha do senhor vale mais que o teste de som
+        estado = mudo.definir(ligado)
+        logger.info("microfone %s pelo botao de mudo", "mudo" if estado else "ligado")
+        return {"ok": True, "mudo": estado}
+
     @_seguro(lambda: False)
     def microfone_parar(self) -> bool:
         """Para o teste do microfone (sempre True)."""
         return self._microfone.parar()
+
+    # ------------------------------------------------------------------ tela
+    @_seguro(_falha)
+    def olhar_tela(self) -> dict[str, Any]:
+        """Botao do olho: UMA foto da tela para o Jarvis explicar. ``{ok, mensagem, permissao}``.
+
+        So funciona com a permissao ``tela`` ligada; desligada, explica como ligar e nao captura.
+        """
+        if not permissoes.permitido("look_at_screen", preferencias.carregar_permissoes()):
+            return {"ok": False, "permissao": False, "mensagem": MSG_TELA_DESLIGADA}
+        controlador = self._controlador
+        olhar = getattr(controlador, "olhar_tela", None)
+        if controlador is None or olhar is None or not controlador.rodando:
+            return {"ok": False, "permissao": True, "mensagem": MSG_TELA_SEM_JARVIS}
+        ok, mensagem = olhar()
+        return {"ok": bool(ok), "permissao": True, "mensagem": str(mensagem)}
 
     # ----------------------------------------------------------- preferencias
     @_seguro(_falha)
@@ -523,6 +612,45 @@ class ApiJs:
             "mensagem": "Voltei para a voz do Google. A chave do ElevenLabs continua no .env "
             "do projeto: para religar, escolha a voz do ElevenLabs em Geral.",
         }
+
+    # ------------------------------------------------------------ versao nova
+    def _verificar_versao(self, avisar: Callable[[str], None]) -> None:
+        """Consulta (em segundo plano, 1x por dia) se saiu versao nova; privado (so o Python).
+
+        ``avisar`` recebe so o texto da versao ("1.10"); o link fica guardado aqui e a pagina
+        nunca manda URL (``abrir_novidades`` nao tem argumento).
+        """
+        if self._versao_iniciada:
+            if self._versao_nova is not None:  # pagina recarregou: mostra de novo
+                avisar(self._versao_nova.versao)
+            return
+        self._versao_iniciada = True
+
+        def guardar_e_avisar(nova: atualizacao.VersaoNova) -> None:
+            self._versao_nova = nova
+            avisar(nova.versao)
+
+        atualizacao.iniciar_em_segundo_plano(guardar_e_avisar, transport=self._transporte_http)
+
+    @_seguro(lambda: False)
+    def abrir_novidades(self) -> bool:
+        """Abre no navegador a pagina da Release nova (so se houver uma; nunca baixa nada)."""
+        nova = self._versao_nova
+        if nova is None or not atualizacao.url_release_segura(nova.url):
+            logger.warning("abrir_novidades sem versao nova valida")
+            return False
+        aberto = bool(self._abrir_url(nova.url))
+        logger.info("abrir_novidades: %s", "ok" if aberto else "falhou")
+        return aberto
+
+    @_seguro(_falha)
+    def aviso_versao(self, ligado: object) -> dict[str, Any]:
+        """Liga/desliga o aviso de versao nova (``True``/``False``); vale na proxima abertura."""
+        if not isinstance(ligado, bool):
+            return {"ok": False, "mensagem": MSG_DADOS}
+        if not atualizacao.definir_ativo(ligado):
+            return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
+        return {"ok": True, "mensagem": "", "ativo": ligado}
 
     # ------------------------------------------------------------------- links
     @_seguro(lambda: False)

@@ -6,10 +6,31 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
-## [Não publicado]
+## [1.0.0] - não publicado
 
 ### Adicionado
 
+- **Ler e resumir a internet:** o Jarvis lê páginas e PDFs da internet e faz pesquisas sem abrir
+  o navegador (`read_webpage` e `search_web_results`, permissão "Abrir sites e pesquisar"). Só
+  internet pública (recusa endereços da rede de casa, também em redirecionamentos e DNS que
+  muda no meio), sem JavaScript, sem cookies; o texto do site é tratado como informação, nunca
+  como ordem. Baseado na contribuição de **douglas13091982-bit** (PR #1) — obrigado!
+- **Lembretes e timers** (por minutos ou horário), com aviso falado e notificação do Windows,
+  salvos entre reinícios e com aviso dos que venceram com o Jarvis fechado.
+- **Anotações rápidas** (anotar, ler e apagar com confirmação) num arquivo de texto do próprio
+  Jarvis.
+- **Volume e música por voz** pelas teclas de mídia do Windows (funciona com Spotify, YouTube e
+  outros). O mudo do som do computador é diferente do mudo do microfone do Jarvis.
+- **"Olha minha tela"**: pela fala ou pelo botão do olho, o Jarvis vê a tela uma vez e explica o
+  que aparece (erro, golpe, formulário). Captura nativa do Windows, imagem só na memória, limite
+  de frequência e aviso "olhando a tela…".
+- **Permissões novas**, desligadas por padrão: "Lembretes, anotações e som" e "Olhar a tela".
+- **Aviso de versão nova:** uma vez por dia o Jarvis olha (só leitura, sem chave) se saiu versão
+  nova no GitHub e mostra um aviso discreto. Nunca baixa nem instala nada; dá para desligar em
+  Engrenagem > Sobre.
+- **Testar som** e **Testar microfone** com barra de nível na engrenagem (aba Geral).
+- **Botão de mudo** ao lado da engrenagem: um clique silencia o microfone do Jarvis (ele manda
+  só silêncio ao Google e a pílula mostra "microfone no mudo"); outro clique volta a ouvir.
 - **Guia do Jarvis** em `docs/guia/index.html`: passo a passo interativo para quem não programa,
   do download até a primeira conversa (instalação, aviso do Windows, chave grátis, primeira
   configuração, permissões, o que pedir e o que fazer se algo der errado).
@@ -20,6 +41,13 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   local com Whisper, Ollama e Piper).
 - Log detalhado ao rodar pelo código: o que a pessoa disse, o que o Jarvis respondeu e cada ação
   com argumentos, resultado e tempo (`JARVIS_LOG_DETALHADO`).
+
+### Mudado
+
+- **Voz mais estável:** o Jarvis junta um pouquinho de áudio (160 ms) antes de falar e, se a
+  internet oscilar no meio, toca silêncio limpo em vez de engasgar (`JARVIS_PREBUFFER_MS`).
+- Interromper o Jarvis falando por cima agora corta a fala na hora.
+- Respostas faladas mais naturais: frases curtas, sem ler listas nem símbolos.
 
 ### Corrigido
 

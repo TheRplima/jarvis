@@ -23,6 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from jarvis import atualizacao, tela
 from jarvis.assistants.observer import Speaker, State
 from jarvis.config import pasta_pacote
 from jarvis.errors import ConfigError
@@ -186,6 +187,7 @@ class OrbWindow:
         self._pending_mic: str | None = None  # teste do microfone: so o mais recente importa
         self._api = api if api is not None else ApiJs()
         self._api._ligar(janela=self)
+        tela.definir_aviso(self.on_olhando_tela)  # "olhando a tela…" enquanto captura
         self._wake = threading.Event()
         threading.Thread(target=self._dispatch_loop, name="orb-js", daemon=True).start()
         self._window: Any = webview.create_window(
@@ -216,6 +218,10 @@ class OrbWindow:
     def _on_loaded(self) -> None:
         self._ready.set()
         self._enqueue(f"window.jarvis.setState({json.dumps(self._state)})")
+        try:  # aviso de versao nova: em segundo plano, 1x por dia, erro = silencio
+            self._api._verificar_versao(self.on_versao_nova)
+        except Exception:  # noqa: BLE001 - nunca atrapalha a janela
+            logger.debug("verificacao de versao nao iniciou", exc_info=True)
 
     # ------------------------------------------------------------ AssistantObserver
     def on_state(self, state: State) -> None:
@@ -274,9 +280,19 @@ class OrbWindow:
             self._pending_mic = f"window.jarvis.setMicTeste({value:.3f})"
         self._wake.set()
 
+    def on_olhando_tela(self, ativo: bool) -> None:
+        """Mostra (True) ou tira (False) o aviso "olhando a tela…" no topo da janela."""
+        self._enqueue(f"window.jarvis.olhandoTela({json.dumps(bool(ativo))})")
+
     def on_aviso_chave(self, message: str) -> None:
         """A chave do Google parou de funcionar: a janela mostra o aviso "Atualizar chave"."""
         self._enqueue(f"window.jarvis.avisoChave({json.dumps(str(message))})")
+
+    def on_versao_nova(self, versao: str) -> None:
+        """Saiu versao nova: a janela mostra "Saiu o Jarvis X.Y — ver novidades"."""
+        if not isinstance(versao, str) or atualizacao.versao_tupla(versao) is None:
+            return
+        self._enqueue(f"window.jarvis.avisoVersao({json.dumps(versao)})")
 
     def abrir_configuracao(self, aba: str | None = None) -> None:
         """Abre o painel da engrenagem (``aba`` em ``ABAS_CONFIG``; None = a primeira)."""

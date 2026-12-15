@@ -26,6 +26,8 @@ DESLIGADO = {
     "internet": False,
     "email": False,
     "outros_drives": False,
+    "dia_a_dia": False,
+    "tela": False,
 }
 TUDO = {
     "arquivos": "ler_gravar_excluir",
@@ -33,6 +35,8 @@ TUDO = {
     "internet": True,
     "email": True,
     "outros_drives": True,
+    "dia_a_dia": True,
+    "tela": True,
 }
 
 # Contrato da rodada 0.9: ferramenta -> o que precisa estar ligado.
@@ -43,6 +47,8 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "close_app": ("apps", True),
     "open_website": ("internet", True),
     "web_search": ("internet", True),
+    "read_webpage": ("internet", True),
+    "search_web_results": ("internet", True),
     "draft_email": ("email", True),
     "list_folder": ("arquivos", "ler"),
     "find_file": ("arquivos", "ler"),
@@ -54,6 +60,15 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "create_text_file": ("arquivos", "ler_gravar"),
     "write_word_document": ("arquivos", "ler_gravar"),
     "delete_to_trash": ("arquivos", "ler_gravar_excluir"),
+    "set_reminder": ("dia_a_dia", True),
+    "list_reminders": ("dia_a_dia", True),
+    "cancel_reminder": ("dia_a_dia", True),
+    "add_note": ("dia_a_dia", True),
+    "read_notes": ("dia_a_dia", True),
+    "remove_note": ("dia_a_dia", True),
+    "change_volume": ("dia_a_dia", True),
+    "control_media": ("dia_a_dia", True),
+    "look_at_screen": ("tela", True),
 }
 
 
@@ -543,7 +558,14 @@ def test_permissoes_estado(prefs: Path) -> None:
     estado = _api().permissoes_estado()
     assert estado["ok"] is True and estado["permissoes"] == DESLIGADO
     assert [n["id"] for n in estado["niveis"]] == list(permissoes.NIVEIS_ARQUIVOS)
-    assert [c["id"] for c in estado["chaves"]] == ["apps", "internet", "email", "outros_drives"]
+    assert [c["id"] for c in estado["chaves"]] == [
+        "apps",
+        "internet",
+        "email",
+        "outros_drives",
+        "dia_a_dia",
+        "tela",
+    ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]
     assert "Mesmo assim ele sempre pergunta antes de apagar" in excluir

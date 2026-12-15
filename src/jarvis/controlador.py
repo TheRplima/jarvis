@@ -13,6 +13,7 @@ novo: avisa o observador com ``on_aviso_chave(mensagem)`` (a janela mostra o bot
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import logging
 import sys
 import threading
@@ -33,6 +34,9 @@ MSG_CHAVE_PAROU = (
 MSG_FALHA = "Senhor, algo deu errado e precisei parar. Os detalhes ficaram no log."
 ESPERA_PARAR_S = 5.0
 ESPERA_EXECUTOR_S = 3.0  # tempo maximo esperando as threads do to_thread ao fechar o loop
+ESPERA_TELA_S = 20.0  # botao "olhar a tela": tempo maximo esperando foto + envio
+MSG_TELA_SEM_JARVIS = "O Jarvis não está ligado agora. Espere ele conectar e clique de novo."
+MSG_TELA_FALHOU = "Não consegui olhar a tela agora. Tente de novo daqui a pouco."
 
 
 class Assistente(Protocol):
@@ -59,6 +63,7 @@ class _Execucao:
     loop: asyncio.AbstractEventLoop | None = None
     tarefa: asyncio.Task[None] | None = None
     parar_pedido: bool = False
+    assistente: Any = None
     pronto: threading.Event = field(default_factory=threading.Event)
 
 
@@ -179,6 +184,35 @@ class Controlador:
             logger.info("assistente parado")
         return parou
 
+    def olhar_tela(self, espera_s: float = ESPERA_TELA_S) -> tuple[bool, str]:
+        """Botao do olho: pede ao assistente (no loop dele) UMA foto da tela.
+
+        Returns:
+            (True, "") se a imagem foi enviada; (False, frase simples) se nao.
+        """
+        with self._estado:
+            execucao = self._atual
+            loop = execucao.loop if execucao is not None else None
+            assistente = execucao.assistente if execucao is not None else None
+        metodo = getattr(assistente, "olhar_tela_pelo_botao", None)
+        if loop is None or metodo is None or not self.rodando:
+            return False, MSG_TELA_SEM_JARVIS
+        try:
+            futuro = asyncio.run_coroutine_threadsafe(metodo(), loop)
+        except Exception:  # noqa: BLE001 - loop ja fechado
+            logger.warning("nao consegui pedir a foto da tela", exc_info=True)
+            return False, MSG_TELA_SEM_JARVIS
+        try:
+            ok, mensagem = futuro.result(espera_s)
+        except concurrent.futures.TimeoutError:
+            futuro.cancel()
+            logger.warning("olhar a tela demorou mais de %.0f s", espera_s)
+            return False, MSG_TELA_FALHOU
+        except Exception:  # noqa: BLE001 - erro vira frase simples
+            logger.warning("falha ao olhar a tela pelo botao", exc_info=True)
+            return False, MSG_TELA_FALHOU
+        return bool(ok), str(mensagem)
+
     # ------------------------------------------------------------------ thread
     def _rodar(self, execucao: _Execucao, settings: Settings) -> None:
         loop = asyncio.new_event_loop()
@@ -188,6 +222,7 @@ class Controlador:
             tarefa = loop.create_task(assistente.run())
             with self._estado:
                 execucao.loop, execucao.tarefa = loop, tarefa
+                execucao.assistente = assistente
                 if execucao.parar_pedido:
                     tarefa.cancel()
             execucao.pronto.set()

@@ -88,8 +88,11 @@ def _ler_env(arquivo: Path) -> str:
     return _chave_valida(dotenv_values(arquivo).get("GEMINI_API_KEY"))
 
 
-def carregar_chave(raiz: Path = RAIZ_PROJETO) -> tuple[str, str]:
+def carregar_chave(raiz: Path | None = None) -> tuple[str, str]:
     """Procura a chave nas tres fontes do contrato.
+
+    Args:
+        raiz: pasta do projeto; None = ``RAIZ_PROJETO`` lido na hora (os testes trocam esse valor).
 
     Returns:
         (chave, origem): origem e uma descricao curta, sem a chave; ("", "") se nao achou.
@@ -97,7 +100,7 @@ def carregar_chave(raiz: Path = RAIZ_PROJETO) -> tuple[str, str]:
     chave = _chave_valida(os.environ.get("GEMINI_API_KEY"))
     if chave:
         return chave, "variavel de ambiente"
-    chave = _ler_env(raiz / ".env")
+    chave = _ler_env((RAIZ_PROJETO if raiz is None else raiz) / ".env")
     if chave:
         return chave, ".env do projeto"
     chave = _ler_env(pasta_usuario() / ".env")
@@ -213,8 +216,10 @@ def gerar_audio(cliente: Any, modelo: str, voz: str) -> tuple[bytes, str | None]
 
 def _criar_cliente(chave: str) -> Any:
     from google import genai
+    from google.genai import types
 
-    return genai.Client(api_key=chave)
+    # TTS (speech_config) so existe na API v1beta; a v1 recusa com 400 "Unknown name speechConfig".
+    return genai.Client(api_key=chave, http_options=types.HttpOptions(api_version="v1beta"))
 
 
 # ---------------------------------------------------------------- CLI

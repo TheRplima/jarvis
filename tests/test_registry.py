@@ -21,6 +21,8 @@ EXPECTED_NAMES = [
     # web
     "open_website",
     "web_search",
+    "read_webpage",
+    "search_web_results",
     # files
     "create_folder",
     "list_folder",
@@ -34,6 +36,18 @@ EXPECTED_NAMES = [
     "write_word_document",
     # escritorio
     "draft_email",
+    # dia a dia: lembretes e anotacoes
+    "set_reminder",
+    "list_reminders",
+    "cancel_reminder",
+    "add_note",
+    "read_notes",
+    "remove_note",
+    # som do computador
+    "change_volume",
+    "control_media",
+    # tela
+    "look_at_screen",
 ]
 
 

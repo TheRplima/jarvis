@@ -3,7 +3,8 @@
 Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``)::
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
-     "apps": bool, "internet": bool, "email": bool, "outros_drives": bool}
+     "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
+     "dia_a_dia": bool, "tela": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
@@ -30,10 +31,19 @@ CHAVE_APPS = "apps"
 CHAVE_INTERNET = "internet"
 CHAVE_EMAIL = "email"
 CHAVE_OUTROS_DRIVES = "outros_drives"
+CHAVE_DIA_A_DIA = "dia_a_dia"
+CHAVE_TELA = "tela"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
-CHAVES_BOOL: tuple[str, ...] = (CHAVE_APPS, CHAVE_INTERNET, CHAVE_EMAIL, CHAVE_OUTROS_DRIVES)
+CHAVES_BOOL: tuple[str, ...] = (
+    CHAVE_APPS,
+    CHAVE_INTERNET,
+    CHAVE_EMAIL,
+    CHAVE_OUTROS_DRIVES,
+    CHAVE_DIA_A_DIA,
+    CHAVE_TELA,
+)
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
 PADRAO: Mapping[str, Any] = types.MappingProxyType(
@@ -43,6 +53,8 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_INTERNET: False,
         CHAVE_EMAIL: False,
         CHAVE_OUTROS_DRIVES: False,
+        CHAVE_DIA_A_DIA: False,
+        CHAVE_TELA: False,
     }
 )
 
@@ -62,6 +74,8 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         # internet
         "open_website": (CHAVE_INTERNET, True),
         "web_search": (CHAVE_INTERNET, True),
+        "read_webpage": (CHAVE_INTERNET, True),
+        "search_web_results": (CHAVE_INTERNET, True),
         # e-mail (so prepara; nunca envia)
         "draft_email": (CHAVE_EMAIL, True),
         # arquivos: ler
@@ -77,6 +91,18 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "write_word_document": _GRAVAR,
         # arquivos: excluir (a janela Sim/Nao continua obrigatoria)
         "delete_to_trash": _EXCLUIR,
+        # dia a dia: lembretes, timers e anotacoes do proprio Jarvis
+        "set_reminder": (CHAVE_DIA_A_DIA, True),
+        "list_reminders": (CHAVE_DIA_A_DIA, True),
+        "cancel_reminder": (CHAVE_DIA_A_DIA, True),
+        "add_note": (CHAVE_DIA_A_DIA, True),
+        "read_notes": (CHAVE_DIA_A_DIA, True),
+        "remove_note": (CHAVE_DIA_A_DIA, True),
+        # dia a dia: som do computador (volume e musica)
+        "change_volume": (CHAVE_DIA_A_DIA, True),
+        "control_media": (CHAVE_DIA_A_DIA, True),
+        # tela (so quando o senhor pede; nada e gravado)
+        "look_at_screen": (CHAVE_TELA, True),
     }
 )
 
@@ -88,6 +114,8 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "close_app": "fechar programas",
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",
+        "read_webpage": "ler páginas da internet",
+        "search_web_results": "pesquisar na internet",
         "draft_email": "preparar e-mails",
         "list_folder": "ver o que tem nas pastas",
         "find_file": "procurar arquivos",
@@ -99,6 +127,15 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "create_text_file": "criar arquivos de texto",
         "write_word_document": "criar documentos do Word",
         "delete_to_trash": "mandar arquivos para a Lixeira",
+        "set_reminder": "criar lembretes e timers",
+        "list_reminders": "ver os lembretes",
+        "cancel_reminder": "cancelar lembretes",
+        "add_note": "fazer anotações",
+        "read_notes": "ler as anotações",
+        "remove_note": "apagar anotações",
+        "change_volume": "mudar o volume do computador",
+        "control_media": "controlar a música",
+        "look_at_screen": "olhar a tela",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -131,7 +168,10 @@ ROTULOS_ARQUIVOS: Mapping[str, str] = types.MappingProxyType(
 DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
     {
         CHAVE_APPS: ("Abrir e fechar programas", "Abre, fecha e lista os programas pelo nome."),
-        CHAVE_INTERNET: ("Abrir sites e pesquisar", "Abre sites e faz pesquisas no navegador."),
+        CHAVE_INTERNET: (
+            "Abrir sites e pesquisar",
+            "Abre sites, pesquisa e lê páginas para resumir.",
+        ),
         CHAVE_EMAIL: (
             "Preparar e-mails",
             "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você.",
@@ -139,6 +179,14 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         CHAVE_OUTROS_DRIVES: (
             "Outros discos",
             "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas.",
+        ),
+        CHAVE_DIA_A_DIA: (
+            "Lembretes, anotações e som",
+            "Cria lembretes e timers, guarda anotações e controla o volume e a música.",
+        ),
+        CHAVE_TELA: (
+            "Olhar a tela",
+            "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado.",
         ),
     }
 )
@@ -176,7 +224,7 @@ def validar(dados: object) -> dict[str, Any] | None:
     """Validacao ESTRITA do que a pagina mandou: devolve o modelo completo ou None.
 
     Diferente de ``normalizar``, aqui qualquer coisa errada recusa tudo: precisa ter
-    EXATAMENTE as 5 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
+    EXATAMENTE as 7 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
 
     Args:
         dados: dicionario vindo do JavaScript.

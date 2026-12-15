@@ -120,6 +120,10 @@ def _is_placeholder(key: str) -> bool:
 
 
 _YES: frozenset[str] = frozenset({"sim", "s", "true", "1", "yes", "y"})
+# Limites do pre-buffer de voz (JARVIS_PREBUFFER_MS): 0 desliga; acima de 600 ms ele demora
+# demais para comecar a falar.
+PREBUFFER_MIN_MS = 0
+PREBUFFER_MAX_MS = 600
 
 # Chaves secretas: texto de exemplo conta como "nao definido" (passa para a proxima fonte).
 _SEGREDOS: frozenset[str] = frozenset(
@@ -216,6 +220,9 @@ class Settings:
     elevenlabs_pausado: bool = False  # a pessoa escolheu "voz do Google" na engrenagem
     # Silencio (ms) que encerra a sua fala: menor = responde mais rapido, mas pode cortar pausas.
     silence_ms: int = 500
+    # Pre-buffer (ms) no comeco de cada fala: junta um pouco de audio antes de tocar, para a voz
+    # nao "engasgar" quando a internet entrega os pedacos de forma irregular. 0 desliga.
+    audio_prebuffer_ms: int = 160
     # Com fone de ouvido, o microfone fica aberto enquanto ele fala: da para interromper.
     headphones: bool = False
     # Visual da janela do orb forcado pelo .env (ex.: "reator"); vazio = usa a preferencia salva.
@@ -298,6 +305,9 @@ class Settings:
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),
             elevenlabs_model=fontes.valor("ELEVENLABS_MODEL", cls.elevenlabs_model),
             silence_ms=fontes.inteiro("JARVIS_SILENCIO_MS", cls.silence_ms, 200, 2000),
+            audio_prebuffer_ms=fontes.inteiro(
+                "JARVIS_PREBUFFER_MS", cls.audio_prebuffer_ms, PREBUFFER_MIN_MS, PREBUFFER_MAX_MS
+            ),
             headphones=fone,
             elevenlabs_pausado=prefs.get(preferencias.CHAVE_FONTE_VOZ) == "google",
             visual=fontes.valor("JARVIS_VISUAL").lower().replace(" ", ""),

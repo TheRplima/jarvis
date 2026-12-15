@@ -312,13 +312,38 @@
   }
 
   /* ---------- botao de configuracoes (engrenagem) ---------- */
-  #btn-trocar, #btn-config { height: 32px; }
+  #btn-trocar, #btn-config, #btn-mudo { height: 32px; }
+  #btn-mudo {
+    display: flex; align-items: center; justify-content: center; width: 34px; padding: 0;
+    color: var(--texto);
+  }
+  #btn-mudo:hover { border-color: var(--primaria); color: var(--primaria); }
+  #btn-mudo svg { width: 17px; height: 17px; }
+  #btn-mudo .mic-off { display: none; }
+  #btn-mudo[aria-pressed="true"] { border-color: var(--erro); color: var(--erro); }
+  #btn-mudo[aria-pressed="true"] .mic-on { display: none; }
+  #btn-mudo[aria-pressed="true"] .mic-off { display: block; }
   #btn-config {
     display: flex; align-items: center; justify-content: center; width: 34px; padding: 0;
     color: var(--texto);
   }
   #btn-config:hover { border-color: var(--primaria); color: var(--primaria); }
   #btn-config svg { width: 17px; height: 17px; }
+  /* ---------- botao do olho (olhar a tela) e aviso "olhando a tela…" ---------- */
+  #btn-tela {
+    height: 32px; display: flex; align-items: center; justify-content: center; width: 34px;
+    padding: 0; color: var(--texto);
+  }
+  #btn-tela:hover { border-color: var(--primaria); color: var(--primaria); }
+  #btn-tela svg { width: 17px; height: 17px; }
+  #btn-tela[aria-busy="true"] { border-color: var(--destaque); color: var(--destaque); }
+  #aviso-tela {
+    display: flex; align-items: center; gap: 8px; padding: 5px 12px; white-space: nowrap;
+    border: 1px solid var(--destaque); border-radius: 999px; background: var(--vidro-forte);
+    color: var(--destaque); font-size: 12px; letter-spacing: 0.06em;
+  }
+  #aviso-tela[hidden] { display: none; }
+  #aviso-tela svg { width: 14px; height: 14px; flex: none; }
   /* durante o assistente da primeira vez: so a marca no topo e nada de HUD */
   body.configurando #topo > :not(#marca) { display: none; }
   body.configurando .camada { visibility: hidden; }
@@ -332,6 +357,17 @@
   }
   #aviso-chave > svg { width: 18px; height: 18px; flex: none; color: var(--erro); }
   #aviso-chave-texto { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--texto); }
+
+  /* ---------- aviso discreto: saiu versao nova (so link; nunca baixa nada) ---------- */
+  #aviso-versao {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 12;
+    max-width: min(560px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px;
+    padding: 7px 8px 7px 12px; border: 1px solid var(--primaria); border-radius: 3px;
+    background: var(--vidro-forte); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  #aviso-chave:not([hidden]) ~ #aviso-versao { top: 112px; }
+  #aviso-versao .botao { min-height: 28px; padding: 4px 10px; font-size: 12px; }
+  #aviso-versao-texto { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--texto); }
 
   /* ---------- formularios (assistente e engrenagem) ---------- */
   .cfg { --ok: #4BD58A; color: var(--texto); }
@@ -612,6 +648,29 @@
     <span class="ponto" aria-hidden="true"></span>
     <span id="pilula-texto" class="rotulo">em espera</span>
   </span>
+  <span id="aviso-tela" role="status" aria-live="assertive" hidden>
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
+      <path d="M1.2 8S3.7 3.2 8 3.2 14.8 8 14.8 8 12.3 12.8 8 12.8 1.2 8 1.2 8Z"></path>
+      <circle cx="8" cy="8" r="2.1"></circle>
+    </svg>
+    <span>olhando a tela…</span>
+  </span>
+  <button id="btn-tela" type="button" aria-label="Olhar a minha tela (só quando você clica)" title="Olhar a minha tela">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+      <path d="M1.2 8S3.7 3.2 8 3.2 14.8 8 14.8 8 12.3 12.8 8 12.8 1.2 8 1.2 8Z"></path>
+      <circle cx="8" cy="8" r="2.1"></circle>
+    </svg>
+  </button>
+  <button id="btn-mudo" type="button" aria-pressed="false" aria-label="Silenciar o microfone" title="Silenciar o microfone">
+    <svg class="mic-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+      <rect x="5.5" y="1.5" width="5" height="8" rx="2.5"></rect>
+      <path d="M3.2 7.5a4.8 4.8 0 0 0 9.6 0M8 12.3v2.2M5.8 14.5h4.4"></path>
+    </svg>
+    <svg class="mic-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+      <rect x="5.5" y="1.5" width="5" height="8" rx="2.5"></rect>
+      <path d="M3.2 7.5a4.8 4.8 0 0 0 9.6 0M8 12.3v2.2M5.8 14.5h4.4M2 2l12 12"></path>
+    </svg>
+  </button>
   <button id="btn-config" type="button" aria-label="Abrir as configurações" title="Configurações">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
       <circle cx="8" cy="8" r="2.2"></circle>
@@ -729,6 +788,13 @@
   <button id="btn-aviso-fechar" class="botao icone" type="button" aria-label="Dispensar o aviso" title="Dispensar">
     <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"></path></svg>
   </button>
+</div>
+
+<!-- Aviso: saiu versao nova (abre a pagina da Release no navegador; nada e baixado) -->
+<div id="aviso-versao" role="status" hidden>
+  <span id="aviso-versao-texto"></span>
+  <button id="btn-versao-ver" class="botao" type="button">ver novidades</button>
+  <button id="btn-versao-depois" class="botao" type="button">agora não</button>
 </div>
 
 <!-- Assistente da primeira vez (6 passos) -->
@@ -859,6 +925,12 @@
         <h2>Som</h2>
         <label class="check"><input id="cfg-fone" type="checkbox"> Estou usando fone de ouvido</label>
         <p class="fraco pequeno">Sem fone, eu evito me ouvir pela caixa de som (fico surdo enquanto falo).</p>
+        <div class="linha-visual">
+          <button id="cfg-testar-som" class="botao" type="button">Testar som</button>
+          <button id="cfg-testar-mic" class="botao" type="button">Testar microfone</button>
+        </div>
+        <div id="cfg-medidor" class="medidor" role="meter" aria-label="Volume do microfone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i><b></b></div>
+        <p id="cfg-som-res" class="resultado" role="status" aria-live="polite"></p>
         <h2>Visual</h2>
         <div class="linha-visual">
           <span id="cfg-visual-nome" class="valor">—</span>
@@ -972,6 +1044,8 @@
         </div>
         <dl class="sobre">
           <dt class="rotulo">Versão</dt><dd><span id="cfg-versao" class="dado selecionavel">—</span></dd>
+          <dt class="rotulo">Novidades</dt>
+          <dd><label class="check"><input id="cfg-aviso-versao" type="checkbox"> Avisar quando sair versão nova</label><span class="fraco pequeno">só olha o GitHub 1 vez por dia; nunca baixa nada sozinho</span></dd>
           <dt class="rotulo">Repositório</dt>
           <dd><span class="dado selecionavel">github.com/mateusmirandaia/jarvis</span><button id="cfg-abrir-repo" class="botao" type="button">Abrir no navegador</button></dd>
           <dt class="rotulo">Configurações</dt>
@@ -1110,7 +1184,7 @@
     minLatencia: $("min-latencia"), minModo: $("min-modo"), linhaMin: $("linha-min"),
     simplesStatus: $("simples-status"), simplesLegenda: $("simples-legenda"),
     escolha: $("escolha"), grade: $("grade"),
-    topo: $("topo"), btnConfig: $("btn-config"),
+    topo: $("topo"), btnConfig: $("btn-config"), btnMudo: $("btn-mudo"),
     assistente: $("assistente"), config: $("config"), avisoChave: $("aviso-chave"),
   };
   const cvEntrada = $("cv-entrada"), cvLatencia = $("cv-latencia"), cvEspectro = $("cv-espectro");
@@ -2104,8 +2178,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2123,9 +2197,11 @@
     ],
     chaves: [
       { id: "apps", rotulo: "Abrir e fechar programas", descricao: "Abre, fecha e lista os programas pelo nome." },
-      { id: "internet", rotulo: "Abrir sites e pesquisar", descricao: "Abre sites e faz pesquisas no navegador." },
+      { id: "internet", rotulo: "Abrir sites e pesquisar", descricao: "Abre sites, pesquisa e lê páginas para resumir." },
       { id: "email", rotulo: "Preparar e-mails", descricao: "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você." },
       { id: "outros_drives", rotulo: "Outros discos", descricao: "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas." },
+      { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música." },
+      { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",
@@ -2172,6 +2248,7 @@
       },
       permissoes: normalizarPermissoes(b.permissoes),
       versao: textoOu(b.versao, "—"),
+      aviso_versao: b.aviso_versao !== false,
       pasta_config: textoOu(b.pasta_config, "—"),
       pasta_logs: textoOu(b.pasta_logs, "—"),
       vozes: vozes.length ? vozes : VOZES_PADRAO,
@@ -2435,7 +2512,7 @@
 
   // Bloqueia (inert) tudo que fica embaixo da camada modal de cima.
   function atualizarInert() {
-    const camadasTopo = [el.topo, el.hudCompleto, el.hudMinimo, el.hudSimples, el.avisoChave, el.assistente, el.config, el.escolha];
+    const camadasTopo = [el.topo, el.hudCompleto, el.hudMinimo, el.hudSimples, el.avisoChave, $("aviso-versao"), el.assistente, el.config, el.escolha];
     const modal = !el.escolha.hidden ? el.escolha : !el.config.hidden ? el.config : !el.assistente.hidden ? el.assistente : null;
     for (const no of camadasTopo) {
       const bloquear = !!modal && no !== modal;
@@ -2717,6 +2794,7 @@
     if (!el11.ativo && el11.configurado) cx.elEstado.textContent = "pausada (usando a voz do Google; religue em Geral)";
     cx.elChaveDica.textContent = el11.chave_final ? "(salva " + el11.chave_final + " — deixe vazio para manter)" : "";
     cx.versao.textContent = e.versao;
+    $("cfg-aviso-versao").checked = e.aviso_versao;
     cx.pastaConfig.textContent = e.pasta_config;
     cx.pastaLogs.textContent = e.pasta_logs;
     cx.visualNome.textContent = nomeVisualAtual();
@@ -2813,6 +2891,48 @@
     return true;
   }
 
+  // Som (aba Geral): "Testar som" toca uma frase gravada pelo mesmo caminho da voz do Jarvis;
+  // a barra mostra o microfone (pelo teste ou, com o Jarvis ligado, pelo que ele ouve).
+  const somCfg = { mic: false, pico: 0, medidor: $("cfg-medidor"), res: $("cfg-som-res") };
+  function desenharMedidorCfg(v) {
+    somCfg.pico = Math.max(somCfg.pico * 0.96, v);
+    somCfg.medidor.firstElementChild.style.transform = "scaleX(" + v.toFixed(3) + ")";
+    somCfg.medidor.lastElementChild.style.left = "calc(" + (somCfg.pico * 100).toFixed(1) + "% - 2px)";
+    somCfg.medidor.setAttribute("aria-valuenow", String(Math.round(v * 100)));
+  }
+  function pararMicCfg() {
+    if (somCfg.mic) { somCfg.mic = false; api("microfone_parar"); }
+    somCfg.pico = 0;
+    desenharMedidorCfg(0);
+  }
+  $("cfg-testar-som").addEventListener("click", async () => {
+    const btn = $("cfg-testar-som");
+    if (ocupado(btn)) return;
+    pararAmostra();
+    const restaurar = ocupar(btn, "Tocando…");
+    mostrarResultado(somCfg.res, "neutro", "Tocando uma frase curta…");
+    const r = await api("testar_som");
+    restaurar();
+    if (deuCerto(r)) mostrarResultado(somCfg.res, "neutro", mensagemDe(r, "Ouviu a frase? Se não, confira o volume e o fone."));
+    else mostrarResultado(somCfg.res, "erro", mensagemDe(r, "Não consegui tocar o som."));
+  });
+  $("cfg-testar-mic").addEventListener("click", async () => {
+    if (somCfg.mic) { pararMicCfg(); mostrarResultado(somCfg.res, null, ""); return; }
+    if (estado === "listening" || estado === "speaking" || estado === "thinking") {
+      mostrarResultado(somCfg.res, "neutro", "Estou ligado: fale alguma coisa e veja a barra se mexer.");
+      return;
+    }
+    mostrarResultado(somCfg.res, "neutro", "Ligando o microfone…");
+    const r = await api("microfone_iniciar");
+    if (el.config.hidden) { if (deuCerto(r)) api("microfone_parar"); return; }
+    if (deuCerto(r)) {
+      somCfg.mic = true;
+      mostrarResultado(somCfg.res, "neutro", "Microfone ligado. Fale alguma coisa; clique de novo para parar.");
+    } else {
+      mostrarResultado(somCfg.res, "erro", mensagemDe(r, "Não consegui ligar o microfone."));
+    }
+  });
+
   function fecharConfiguracao(forcar) {
     if (el.config.hidden) return;
     if (!forcar && painel.sujo && !painel.avisouSujo) {
@@ -2821,6 +2941,7 @@
       return;
     }
     pararAmostra();
+    pararMicCfg();
     el.config.hidden = true;
     if (aoEscolherVisual === visualDaEngrenagem) aoEscolherVisual = null;
     testeCfg.limpar();
@@ -3095,6 +3216,54 @@
   $("cfg-abrir-logs").addEventListener("click", () => { abrirLinkSobre("pasta_logs"); });
   el.btnConfig.addEventListener("click", () => { abrirConfiguracao("geral"); });
 
+  // Botao de mudo: um clique silencia o microfone do Jarvis, outro clique volta a ouvir.
+  function mostrarMudo(ligado) {
+    el.btnMudo.setAttribute("aria-pressed", ligado ? "true" : "false");
+    const rotulo = ligado ? "Ligar o microfone (está no mudo)" : "Silenciar o microfone";
+    el.btnMudo.setAttribute("aria-label", rotulo);
+    el.btnMudo.title = rotulo;
+    document.body.classList.toggle("microfone-mudo", ligado);
+    window.jarvis.setState(estado);
+  }
+  el.btnMudo.addEventListener("click", () => {
+    const querMudo = el.btnMudo.getAttribute("aria-pressed") !== "true";
+    api("microfone_mudo", querMudo).then((r) => {
+      if (r && r.ok) mostrarMudo(r.mudo === true);
+    });
+  });
+
+  // Botao do olho: UMA foto da tela, so com a permissao "Olhar a tela" ligada.
+  // O Python manda window.jarvis.olhandoTela(true/false) enquanto captura; o aviso fica
+  // na tela pelo menos AVISO_TELA_MIN_MS para dar tempo de ver.
+  const btnTela = $("btn-tela");
+  const avisoTela = $("aviso-tela");
+  const AVISO_TELA_MIN_MS = 1500;
+  let avisoTelaDesde = 0;
+  let timerAvisoTela = 0;
+  function mostrarOlhandoTela(ativo) {
+    clearTimeout(timerAvisoTela);
+    if (ativo) {
+      avisoTelaDesde = performance.now();
+      avisoTela.hidden = false;
+      document.body.classList.add("olhando-tela");
+      return;
+    }
+    const falta = Math.max(0, AVISO_TELA_MIN_MS - (performance.now() - avisoTelaDesde));
+    timerAvisoTela = setTimeout(() => {
+      avisoTela.hidden = true;
+      document.body.classList.remove("olhando-tela");
+    }, falta);
+  }
+  btnTela.addEventListener("click", () => {
+    if (btnTela.getAttribute("aria-busy") === "true") return; // um pedido por vez
+    btnTela.setAttribute("aria-busy", "true");
+    api("olhar_tela").then((r) => {
+      if (!deuCerto(r)) {
+        window.jarvis.addLine("sistema", mensagemDe(r, "Não consegui olhar a tela agora."));
+      }
+    }).finally(() => btnTela.setAttribute("aria-busy", "false"));
+  });
+
   // ---------------- aviso: a chave parou de funcionar
   function mostrarAvisoChave(mensagem) {
     if (assistenteAberto()) return;
@@ -3108,13 +3277,31 @@
   $("btn-aviso-atualizar").addEventListener("click", () => { abrirConfiguracao("chave"); });
   $("btn-aviso-fechar").addEventListener("click", () => { esconderAvisoChave(); el.btnConfig.focus(); });
 
+  // ---------------- aviso: saiu versao nova (o link fica no Python; a pagina nao manda URL)
+  function mostrarAvisoVersao(versao) {
+    const v = typeof versao === "string" ? versao.trim() : "";
+    if (!/^[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?$/.test(v) || assistenteAberto()) return;
+    $("aviso-versao-texto").textContent = "Saiu o Jarvis " + v + " —";
+    $("aviso-versao").hidden = false;
+  }
+  $("btn-versao-ver").addEventListener("click", () => { api("abrir_novidades"); $("aviso-versao").hidden = true; });
+  $("btn-versao-depois").addEventListener("click", () => { $("aviso-versao").hidden = true; });
+  $("cfg-aviso-versao").addEventListener("change", (ev) => {
+    const ligado = ev.target.checked;
+    api("aviso_versao", ligado).then((r) => {
+      if (r && r.ok) { cfgEstado.aviso_versao = ligado; mostrarResultado(cx.sobreRes, "ok", ligado ? "Vou avisar quando sair versão nova." : "Não vou mais procurar versão nova."); }
+      else { ev.target.checked = !ligado; mostrarResultado(cx.sobreRes, "erro", (r && r.mensagem) || "Não consegui salvar."); }
+    });
+  });
+
   // ------------------------------------------------------------------ API do Python
   window.jarvis = {
     setState(novo) {
       if (!ESTADOS[novo]) return;
       estado = novo;
       registrarEstado(novo, performance.now());
-      const texto = ESTADOS[novo].texto;
+      const texto = (novo === "listening" && el.btnMudo.getAttribute("aria-pressed") === "true")
+        ? "microfone no mudo" : ESTADOS[novo].texto;
       el.pilulaTexto.textContent = texto;
       el.simplesStatus.textContent = texto;
       el.minStatus.textContent = texto;
@@ -3125,6 +3312,7 @@
     setLevel(valor) {
       const v = Number(valor);
       alvoNivel = Number.isFinite(v) ? limitar(v, 0, 1) : 0;
+      if (estado === "listening" && !el.config.hidden && !somCfg.mic) desenharMedidorCfg(limitar(alvoNivel / 0.6, 0, 1));
       if (estado !== "speaking" && estado !== "offline" && alvoNivel > sessao.picoEntrada) {
         sessao.picoEntrada = alvoNivel;
         setTexto(el.entradaPico, porcento(alvoNivel));
@@ -3190,6 +3378,10 @@
     // Nivel do microfone (0..1) durante o teste do assistente (~20x/s).
     setMicTeste(valor) {
       const v = Number(valor);
+      if (somCfg.mic && !el.config.hidden) {
+        desenharMedidorCfg(Number.isFinite(v) ? limitar(v, 0, 1) : 0);
+        return;
+      }
       if (!assist.mic || el.assistente.hidden) return;
       const n = Number.isFinite(v) ? limitar(v, 0, 1) : 0;
       desenharMedidor(n);
@@ -3199,9 +3391,17 @@
         mostrarResultado(ax.micRes, "ok", "Estou ouvindo você.");
       }
     },
+    // Aviso "olhando a tela…" (o Python manda true ao comecar a captura e false ao terminar).
+    olhandoTela(ativo) {
+      mostrarOlhandoTela(ativo === true);
+    },
     // A chave do Google parou de funcionar: faixa no topo com "Atualizar chave".
     avisoChave(mensagem) {
       mostrarAvisoChave(mensagem);
+    },
+    // Saiu versao nova ("1.10"): aviso discreto com "ver novidades" e "agora não".
+    avisoVersao(versao) {
+      mostrarAvisoVersao(versao);
     },
     // Abre a engrenagem numa aba ("geral" | "permissoes" | "chave" | "elevenlabs" | "sobre").
     abrirConfiguracao(aba) {

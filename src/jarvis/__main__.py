@@ -133,7 +133,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"Os detalhes ficaram em {_log_hint(log_file)}."
         )
         return 1
+    finally:
+        _encerrar_lembretes()
     return 0
+
+
+def _encerrar_lembretes() -> None:
+    """Desliga o relogio dos lembretes ao sair (os lembretes continuam salvos no disco)."""
+    try:
+        from jarvis.lembretes import encerrar_agenda_padrao
+
+        encerrar_agenda_padrao()
+    except Exception:  # noqa: BLE001 - sair nunca falha por causa dos lembretes
+        logger.debug("falha ao desligar os lembretes", exc_info=True)
 
 
 def _carregar_settings_orb() -> Settings:

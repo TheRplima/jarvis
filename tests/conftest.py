@@ -117,3 +117,35 @@ def as_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(windows, "drive_type", lambda _path: windows.DRIVE_FIXED)
     if hasattr(file_tools, "IS_WINDOWS"):
         monkeypatch.setattr(file_tools, "IS_WINDOWS", True)
+
+
+@pytest.fixture(autouse=True)
+def _microfone_sem_mudo():
+    """O botao de mudo e um estado do programa inteiro: cada teste comeca e termina ouvindo."""
+    from jarvis import mudo
+
+    mudo.definir(False)
+    yield
+    mudo.definir(False)
+
+
+@pytest.fixture(autouse=True)
+def _agenda_de_lembretes_desligada():
+    """A agenda de lembretes do programa (thread) nunca passa de um teste para outro."""
+    yield
+    from jarvis import lembretes
+
+    lembretes.encerrar_agenda_padrao()
+
+
+@pytest.fixture(autouse=True)
+def _sem_internet_na_verificacao_de_versao(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O aviso de versao nova nunca consulta o GitHub de verdade nos testes (sem internet)."""
+    import httpx
+
+    from jarvis import atualizacao
+
+    def _sem_rede(requisicao: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("sem internet nos testes", request=requisicao)
+
+    monkeypatch.setattr(atualizacao, "_transporte_padrao", lambda: httpx.MockTransport(_sem_rede))
