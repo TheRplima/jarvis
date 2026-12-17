@@ -14,6 +14,9 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 
 > Série "Cobram pra te ensinar. Eu ensino de graça."
 
+**Produzido por [Mateus Maia Miranda](https://github.com/mateusmirandaia)**, Engenheiro de
+Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagram.com/mateusmirandaia.ia/)).
+
 **Por onde começar:**
 - Nunca programou? Abra o **[Guia do Jarvis](docs/guia/index.html)**: do download até a primeira
   conversa, passo a passo.
@@ -728,6 +731,11 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
   atual no Google AI Studio e ajuste `GEMINI_LIVE_MODEL` (veja [Avançado](#avançado-desenvolvedores)).
 
 ## Créditos e aviso
+
+Jarvis foi idealizado, produzido e é mantido por **Mateus Maia Miranda**, Engenheiro de
+Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagram.com/mateusmirandaia.ia/)).
+A leitura de sites da versão 1.0 foi baseada na contribuição de
+[douglas13091982-bit](https://github.com/douglas13091982-bit) (PR #1).
 
 "Jarvis" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
 A voz padrão é uma voz pronta do Google (não clonada de ator) e o visual é original.
