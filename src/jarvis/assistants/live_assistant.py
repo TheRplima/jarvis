@@ -18,9 +18,10 @@ from google.genai import types
 
 from jarvis import avisos, mudo, tela
 from jarvis.assistants import buffer_fala
-from jarvis.assistants.audio import MIC_MIME_TYPE, SPEAKER_RATE, AudioIO
+from jarvis.assistants.audio import CHUNK, MIC_MIME_TYPE, MIC_RATE, SPEAKER_RATE, AudioIO
 from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice
 from jarvis.assistants.observer import AssistantObserver, NullObserver, pcm_level
+from jarvis.assistants.portao_ruido import PortaoRuido
 from jarvis.assistants.voice_output import VoiceOutput
 from jarvis.errors import (
     ChaveInvalidaError,
@@ -100,6 +101,28 @@ RECONNECT_NOTICE = (
 )
 
 
+def _recusou_dica_idioma(error: BaseException) -> bool:
+    """True quando a queda foi o Google recusando o idioma da transcricao (1007/400 "language").
+
+    Alguns modelos de audio nativo nao aceitam codigo de idioma na configuracao; nesse caso a
+    conexao cai na hora com uma mensagem que cita "language". Ai o Jarvis reconecta sem a dica.
+    """
+    pendentes: list[BaseException] = [error]
+    vistos = 0
+    while pendentes and vistos < 20:
+        atual = pendentes.pop()
+        vistos += 1
+        texto = str(atual).lower()
+        if "language" in texto and any(
+            marca in texto for marca in ("1007", "unsupported", "invalid", "400", "not supported")
+        ):
+            return True
+        pendentes.extend(getattr(atual, "exceptions", ()) or ())
+        if atual.__cause__ is not None:
+            pendentes.append(atual.__cause__)
+    return False
+
+
 async def _enviar_texto(session: Any, texto: str) -> None:
     """Manda um texto ao modelo no meio da conversa (ele responde em voz).
 
@@ -127,6 +150,8 @@ class LiveAssistant:
             api_key=settings.api_key,
             http_options=types.HttpOptions(api_version="v1beta"),
         )
+        # Manda o idioma como dica ao reconhecimento de fala ate o modelo recusar (veja run).
+        self._dica_idioma = True
         self.config = self._build_config()
         self.audio_queue: asyncio.Queue[bytes] = asyncio.Queue()
         self.voice = VoiceOutput(
@@ -186,7 +211,10 @@ class LiveAssistant:
     def _build_config(self) -> types.LiveConnectConfig:
         """Monta a configuracao da sessao Live (audio, persona, ferramentas, voz)."""
         system_prompt = build_system_prompt(
-            self.registry.guard.user_folders(), self.registry.app_names, self.settings.user_name
+            self.registry.guard.user_folders(),
+            self.registry.app_names,
+            self.settings.user_name,
+            self.settings.idioma,
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)
@@ -205,13 +233,26 @@ class LiveAssistant:
                 )
             ),
             # Fim da fala: sensibilidade alta + silencio curto = ele responde mais rapido.
+            # Ambiente barulhento: o COMECO da fala fica menos sensivel (TV e conversa ao fundo
+            # nao contam como o senhor falando).
             realtime_input_config=types.RealtimeInputConfig(
                 automatic_activity_detection=types.AutomaticActivityDetection(
+                    start_of_speech_sensitivity=(
+                        types.StartSensitivity.START_SENSITIVITY_LOW
+                        if self.settings.ambiente_barulhento
+                        else None
+                    ),
                     end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
                     silence_duration_ms=self.settings.silence_ms,
                 )
             ),
-            input_audio_transcription=types.AudioTranscriptionConfig(),
+            # Dica de idioma para o reconhecimento da fala (contra "adivinhar" outra lingua).
+            # Se o modelo recusar a dica, a sessao reconecta sem ela (veja _recusou_dica_idioma).
+            input_audio_transcription=(
+                types.AudioTranscriptionConfig(language_codes=[self.settings.idioma])
+                if self._dica_idioma
+                else types.AudioTranscriptionConfig()
+            ),
             output_audio_transcription=types.AudioTranscriptionConfig(),
             # conversa longa sem estourar o contexto
             context_window_compression=types.ContextWindowCompressionConfig(
@@ -239,6 +280,12 @@ class LiveAssistant:
                 try:
                     await self._session()
                 except Exception as error:  # noqa: BLE001 - inclui ExceptionGroup do TaskGroup
+                    if self._dica_idioma and _recusou_dica_idioma(error):
+                        # O idioma continua travado pela instrucao de sistema; so a dica sai.
+                        logger.warning("o modelo recusou a dica de idioma; reconecto sem ela")
+                        self._dica_idioma = False
+                        self.config = self._build_config()
+                        continue
                     if erro_de_autenticacao(error):
                         logger.error("o Google recusou a chave; nao vou reconectar")
                         self._notify_optional("on_state", "offline")
@@ -481,22 +528,33 @@ class LiveAssistant:
         """Le o microfone e envia ao modelo, exceto enquanto o Jarvis fala (anti-eco)."""
         assert self.audio is not None
         await self._mic_call(self.audio.open_mic)
+        # Ambiente barulhento: so a voz bem acima do ruido de fundo chega ao Google.
+        portao = PortaoRuido(CHUNK / MIC_RATE) if self.settings.ambiente_barulhento else None
         try:
             while True:
                 data = await self._mic_call(self.audio.read_mic)
                 # Sem fone, enquanto ele fala o microfone manda SILENCIO no lugar da sua voz
                 # (senao ele ouve a si mesmo). O fluxo nunca para: o detector de fala do
                 # Gemini continua acompanhando e reconhece quando o senhor volta a falar.
+                pedacos = [data]
                 if mudo.ativo():
                     # Botao de mudo: o Google so recebe silencio ate o senhor clicar de novo.
-                    data = bytes(len(data))
+                    pedacos = [bytes(len(data))]
+                    if portao is not None:
+                        portao.reiniciar()
                 elif self.settings.headphones or not self.speaking:
-                    self._notify_optional("on_level", pcm_level(data) * MIC_LEVEL_FACTOR)
+                    nivel = pcm_level(data)
+                    self._notify_optional("on_level", nivel * MIC_LEVEL_FACTOR)
+                    if portao is not None:
+                        pedacos = portao.processar(data, nivel)
                 else:
-                    data = bytes(len(data))
-                await session.send_realtime_input(
-                    audio=types.Blob(data=data, mime_type=MIC_MIME_TYPE)
-                )
+                    pedacos = [bytes(len(data))]
+                    if portao is not None:
+                        portao.reiniciar()
+                for pedaco in pedacos:
+                    await session.send_realtime_input(
+                        audio=types.Blob(data=pedaco, mime_type=MIC_MIME_TYPE)
+                    )
         finally:
             try:
                 self.audio.close_mic()

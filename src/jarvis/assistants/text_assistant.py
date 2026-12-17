@@ -44,7 +44,10 @@ class TextAssistant:
         )
         self.config = types.GenerateContentConfig(
             system_instruction=build_system_prompt(
-                registry.guard.user_folders(), registry.app_names, settings.user_name
+                registry.guard.user_folders(),
+                registry.app_names,
+                settings.user_name,
+                settings.idioma,
             ),
             tools=list(registry.functions),  # a SDK chama a funcao e devolve a resposta final
         )

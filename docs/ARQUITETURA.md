@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 1.0.0 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 1.0.1 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz
@@ -102,7 +102,7 @@ pode continuar guardada, mas o Jarvis fala com a voz do Google (`Settings.eleven
 | Configuração | Ambiente | `.env` do projeto | `%APPDATA%\Jarvis\.env` | `preferencias.json` | Padrão |
 |---|---|---|---|---|---|
 | `GEMINI_API_KEY`, `ELEVENLABS_*` | 1º | 2º | 3º | — | vazio |
-| `JARVIS_VOZ`, `JARVIS_NOME_USUARIO`, `JARVIS_FONE` | 1º | 2º | 3º | 4º (`voz`, `nome`, `fone`) | `Charon` / vazio / sem fone |
+| `JARVIS_VOZ`, `JARVIS_NOME_USUARIO`, `JARVIS_FONE`, `JARVIS_IDIOMA`, `JARVIS_AMBIENTE_BARULHENTO` | 1º | 2º | 3º | 4º (`voz`, `nome`, `fone`, `idioma`, `ambiente_barulhento`) | `Charon` / vazio / sem fone / `pt-BR` / desligado |
 | Fonte da voz (Google ou ElevenLabs) | — | — | — | `fonte_voz` | ElevenLabs se configurado, senão Google |
 | Visual | 1º (`JARVIS_VISUAL`) | 2º | 3º | 4º (`visual`) | `galaxia` |
 | Modelos, `JARVIS_SILENCIO_MS` | 1º | 2º | 3º | — | veja o README |
@@ -342,6 +342,8 @@ lógica de voz.
 | `jarvis/tools/media_tools.py` | `change_volume` e `control_media` pelas teclas de mídia do Windows (som do computador, não o microfone do Jarvis). |
 | `jarvis/tools/tela_tools.py` e `jarvis/tela.py` | `look_at_screen`: captura GDI da tela em memória (PNG, até 1280 px), limite de frequência e envio único para a sessão Live. Nada é gravado em disco. |
 | `jarvis/atualizacao.py` | Aviso de versão nova: consulta a Release mais recente no GitHub no máximo 1 vez por dia, compara versões e só aceita links de `github.com/mateusmirandaia/jarvis`. Nunca baixa nada. |
+| `jarvis/idiomas.py` | Os 4 idiomas da conversa (pt-BR padrão, pt-PT, es-ES, en-US) e a trava de idioma ("RESPOND IN ...") que vai no começo e no fim da persona. A sessão Live também manda o idioma como dica ao reconhecimento de fala; se o modelo recusar a dica, reconecta sem ela. |
+| `jarvis/assistants/portao_ruido.py` | Modo "ambiente barulhento": aprende o ruído de fundo, manda silêncio até aparecer uma voz bem acima dele (com 250 ms do começo guardados e 700 ms de folga no fim). Junto, a sessão usa sensibilidade baixa para o começo da fala. |
 | `jarvis/assistants/buffer_fala.py` | Pré-buffer da fala (`JARVIS_PREBUFFER_MS`) e preenchimento com silêncio limpo quando falta áudio no meio. |
 | `jarvis/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |
 | `scripts/gerar_amostras_voz.py` | Gera as amostras das 8 vozes com o TTS do Gemini (uma vez; pula as que existem; nunca mostra a chave). |

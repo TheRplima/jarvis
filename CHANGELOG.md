@@ -6,7 +6,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
-## [1.0.0] - não publicado
+## [1.0.1] - 2026-12-17
+
+### Corrigido
+
+- **Idioma travado:** o Jarvis às vezes entendia a fala errado e "adivinhava" outro idioma
+  (respondia em espanhol ou inglês). Agora ele fica preso no idioma escolhido, com
+  **Português (Brasil)** como padrão: a regra vai no começo e no fim da personalidade e o
+  idioma também vai como dica para o reconhecimento da fala.
+
+### Adicionado
+
+- **Idioma da conversa** na engrenagem (aba Geral): Português (Brasil), Português (Portugal),
+  Espanhol ou Inglês (`JARVIS_IDIOMA`).
+- **Ambiente barulhento** na engrenagem (aba Geral): o microfone fica menos sensível ao começo
+  da fala e um portão de ruído só deixa passar a voz que se destaca do barulho de fundo (TV,
+  conversa, ventilador), para ele não responder ao ambiente (`JARVIS_AMBIENTE_BARULHENTO`).
+
+## [1.0.0] - 2026-12-15
 
 ### Adicionado
 

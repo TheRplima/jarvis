@@ -717,3 +717,21 @@ def test_aviso_de_versao_nova_link_agora_nao_e_engrenagem(
     assert m.ate("document.getElementById('cfg-sobre-res').classList.contains('ok')")
     assert preferencias.carregar()["verificar_versao"] is False
     _sem_erros(m)
+
+
+def test_idioma_e_ambiente_barulhento_na_engrenagem(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Engrenagem > Geral: escolher o idioma (padrao pt-BR) e o ambiente barulhento."""
+    _configurar(pastas)
+    m = abrir()
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-geral")
+    assert m.ate("document.querySelectorAll('#cfg-idioma option').length === 4")
+    assert m.pg.eval_on_selector("#cfg-idioma", "s => s.value") == "pt-BR"
+    assert not m.pg.is_checked("#cfg-barulho")
+    m.pg.select_option("#cfg-idioma", "es-ES")
+    m.pg.check("#cfg-barulho")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    settings = m.carregar()
+    assert (settings.idioma, settings.ambiente_barulhento) == ("es-ES", True)
+    _sem_erros(m)

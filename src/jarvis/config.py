@@ -7,7 +7,8 @@ Ordem de prioridade (a primeira fonte que tiver o valor ganha):
 3. ``.env`` da pasta do usuario (``%APPDATA%\\Jarvis\\.env``), onde a janela de configuracao
    salva as chaves.
 
-Para voz, nome e fone de ouvido, se nenhuma das fontes acima definir o valor, vale o que foi
+Para voz, nome, idioma, fone de ouvido e ambiente barulhento, se nenhuma das fontes acima
+definir o valor, vale o que foi
 escolhido na janela (``preferencias.json``) e, por fim, o padrao.
 
 Quando o Jarvis roda congelado (instalador feito com PyInstaller, ``sys.frozen``), nao existe
@@ -212,6 +213,10 @@ class Settings:
     text_fallback_model: str = "gemini-flash-lite-latest"
     live_model: str = "gemini-3.1-flash-live-preview"
     voice: str = "Charon"
+    # Idioma da conversa (TRAVADO; veja jarvis.idiomas). Padrao: portugues do Brasil.
+    idioma: str = "pt-BR"
+    # Ambiente barulhento (TV, gente conversando): microfone menos sensivel + portao de ruido.
+    ambiente_barulhento: bool = False
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
     # Voz opcional do ElevenLabs: com chave + voz preenchidas, o Jarvis fala com ela.
     elevenlabs_api_key: str = field(default="", repr=False)
@@ -269,7 +274,7 @@ class Settings:
         Raises:
             ConfigError: sem GEMINI_API_KEY (ou texto de exemplo) e ``exigir_chave`` True.
         """
-        from jarvis import vozes
+        from jarvis import idiomas, vozes
         from jarvis.ui import preferencias
 
         fontes = _fontes(env_file, env_usuario)
@@ -288,6 +293,17 @@ class Settings:
             nome = (
                 salvo.strip() if isinstance(salvo, str) and preferencias.nome_valido(salvo) else ""
             )
+        idioma_env = fontes.valor("JARVIS_IDIOMA")
+        idioma = idiomas.normalizar(
+            idioma_env
+            if idiomas.idioma_valido(idioma_env)
+            else prefs.get(preferencias.CHAVE_IDIOMA)
+        )
+        barulho_env = fontes.valor("JARVIS_AMBIENTE_BARULHENTO")
+        if barulho_env:
+            barulho = barulho_env.lower() in _YES
+        else:
+            barulho = prefs.get(preferencias.CHAVE_BARULHO) is True
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -301,6 +317,8 @@ class Settings:
             live_model=fontes.valor("GEMINI_LIVE_MODEL", cls.live_model),
             voice=voz,
             user_name=nome,
+            idioma=idioma,
+            ambiente_barulhento=barulho,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),
             elevenlabs_model=fontes.valor("ELEVENLABS_MODEL", cls.elevenlabs_model),

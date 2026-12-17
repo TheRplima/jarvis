@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jarvis-sem-hype"
-version = "1.0.0"
+version = "1.0.1"
 description = "Jarvis: assistente de voz em português com Gemini Live e uma lista fechada de ações seguras no Windows."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -252,7 +252,7 @@ O botão de **engrenagem**, no canto superior direito, abre as configurações e
 
 | Aba | O que tem |
 |---|---|
-| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
+| **Geral** | Como ele te chama, **em que idioma conversamos** (Português do Brasil, que é o padrão, Português de Portugal, Espanhol ou Inglês: ele fica preso no idioma escolhido e não tenta adivinhar outro), **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, a caixinha **"Ambiente barulhento"** (TV, gente conversando: ele só escuta a voz que se destaca do barulho), os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
 | **Permissões** | O que o Jarvis pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
 | **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
 | **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
@@ -496,6 +496,8 @@ prender as escolhas da janela. Tire o `#` só das linhas que quiser forçar.
 | `JARVIS_NOME_USUARIO` | Seu nome ("assistente pessoal de ...") | escolha da janela, senão vazio |
 | `JARVIS_VOZ` | Voz do Google (`Charon`, `Puck`, `Kore`, `Fenrir`, `Aoede`, `Leda`, `Orus`, `Zephyr`) | escolha da janela, senão `Charon` |
 | `JARVIS_FONE` | `sim` se você usa fone: dá para interromper ele no meio da fala | escolha da janela, senão `nao` |
+| `JARVIS_IDIOMA` | Idioma da conversa: `pt-BR`, `pt-PT`, `es-ES` ou `en-US` (ele fica travado nele) | escolha da janela, senão `pt-BR` |
+| `JARVIS_AMBIENTE_BARULHENTO` | `sim` em lugar com TV ou conversa: ele só escuta a voz que se destaca do barulho | escolha da janela, senão `nao` |
 | `JARVIS_VISUAL` | Força um visual da janela (veja [Visuais](#visuais)). Vazio = usa o que você escolheu | vazio |
 | `JARVIS_SILENCIO_MS` | Silêncio (ms) que encerra a sua fala, de 200 a 2000. Menor = responde mais rápido | `500` |
 | `GEMINI_LIVE_MODEL` | Modelo de voz em tempo real | `gemini-3.1-flash-live-preview` |
@@ -699,6 +701,8 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 | A janela não abre | Instale o **WebView2** (já vem no Windows 11). No caminho 2, rode `jarvis --modo voz` para ver a mensagem. |
 | Ele diz "Essa ação está desligada nas permissões" | É de propósito: tudo começa desligado. Abra a engrenagem > **Permissões** e ligue o que quiser. |
 | Ele diz "Acesso a outros discos está desligado" | O arquivo está fora da sua pasta de usuário (ex.: disco `D:`). Ligue **Outros discos** na aba Permissões. |
+| Ele respondeu em outro idioma (espanhol, inglês) | Confira na engrenagem, aba **Geral**, se o idioma está em **Português (Brasil)**. Ele fica preso no idioma escolhido. |
+| Ele responde ao barulho do ambiente (TV, conversa) ou não para de falar | Ligue **Ambiente barulhento** na engrenagem, aba **Geral**. Se **"Estou usando fone de ouvido"** estiver marcado mas o som sai pela caixa, desmarque: com a caixa de som ele ouve a própria voz e continua falando. |
 | A voz dele está robótica, metálica ou com som de telefone | Clique em **Testar som** na engrenagem. Se a frase gravada também sair estranha, o problema é o fone ou o driver: com fone **Bluetooth**, use o microfone do computador e deixe o fone só como saída (quando o microfone do fone é usado, o Windows passa para o modo "viva-voz" e todo o som fica com cara de telefone). Se só a voz ao vivo engasgar, é a internet: tente `JARVIS_PREBUFFER_MS=300`. |
 | O lembrete tocou, mas a notificação não apareceu | Confira se as notificações do Windows estão ligadas (Configurações > Sistema > Notificações) e se o modo "Não perturbe" está desligado. |
 | Ele diz "Desculpe, estou tendo problemas com a sua internet" | O Google não respondeu em 12 s ou a conexão caiu. Ele reconecta sozinho; espere um pouco e fale de novo. Se repetir sempre, confira a internet. |

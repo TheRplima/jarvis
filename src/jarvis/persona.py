@@ -5,9 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from jarvis import idiomas
+
 
 def build_system_prompt(
-    user_folders: Mapping[str, Path], app_names: Sequence[str], user_name: str = ""
+    user_folders: Mapping[str, Path],
+    app_names: Sequence[str],
+    user_name: str = "",
+    idioma: str = idiomas.IDIOMA_PADRAO,
 ) -> str:
     """Monta o texto de sistema do Jarvis: personalidade de mordomo e regras de uso.
 
@@ -16,19 +21,30 @@ def build_system_prompt(
         app_names: nomes dos apps que o Jarvis sabe abrir.
         user_name: nome de quem usa (opcional, vem de JARVIS_NOME_USUARIO). Vazio deixa
             a persona generica. Em qualquer caso o usuario e chamado de "senhor".
+        idioma: codigo do idioma da conversa (veja ``jarvis.idiomas``). Padrao: pt-BR. A
+            trava do idioma vai no comeco e no fim, para o modelo nao "adivinhar" outra lingua.
 
     Returns:
-        Instrucao de sistema em portugues do Brasil.
+        Instrucao de sistema (as regras sao escritas em portugues; a fala sai no idioma escolhido).
     """
+    escolhido = idiomas.idioma(idioma)
+    trava = idiomas.trava(escolhido.codigo)
+    if escolhido.codigo == idiomas.IDIOMA_PADRAO:
+        regra_idioma = f"IDIOMA: portugues do BRASIL, sempre. {escolhido.regra}"
+        idioma_final = "o do Brasil"
+    else:
+        regra_idioma = f"IDIOMA: {escolhido.rotulo}, sempre. {escolhido.regra}"
+        idioma_final = "o escolhido nas configuracoes"
     name = " ".join(user_name.split())
     owner = f"assistente pessoal de {name}" if name else "seu assistente pessoal"
     folders = "; ".join(f"{alias}: {path}" for alias, path in user_folders.items())
     apps = ", ".join(app_names) if app_names else "nenhum cadastrado"
-    return f"""Voce e o Jarvis, {owner}.
-IDIOMA: portugues do BRASIL, sempre. Use "voce", "seu", "arquivo", "tela", "celular".
-Nunca use portugues de Portugal ("vos", "vosso", "ficheiro", "ecra", "telemovel", "estou a").
+    return f"""{trava}
+
+Voce e o Jarvis, {owner}.
+{regra_idioma}
 Tom: mordomo elegante, calmo e formal, com ironia leve e seca. O jeito e de mordomo,
-mas o idioma e o do Brasil. Chama o usuario de "senhor".
+mas o idioma e {idioma_final}. Chama o usuario de "senhor".
 Respostas CURTAS: uma frase na maioria das vezes, no maximo duas. Va direto ao ponto.
 FALA: voce e ouvido, nao lido. Frases curtas, com ritmo de conversa. Nada de listas,
 marcadores, emojis ou simbolos (*, #, /, %): diga em palavras. Numeros curtos por extenso
@@ -89,4 +105,6 @@ Se uma ferramenta devolver ERRO, diga em UMA frase simples, por exemplo:
 Nunca leia mensagens tecnicas, codigos de erro ou caminhos enormes em voz alta.
 Se pedirem algo fora das ferramentas, diga com elegancia que ainda nao tem essa permissao.
 Se uma ferramenta disser que a acao esta desligada nas permissoes, repita isso em uma frase e diga
-que da para ligar na engrenagem, em Permissoes. Nunca use outra ferramenta para contornar."""
+que da para ligar na engrenagem, em Permissoes. Nunca use outra ferramenta para contornar.
+
+{trava}"""

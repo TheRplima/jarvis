@@ -400,18 +400,19 @@
   .botao.primario[aria-disabled="true"]:hover { filter: none; }
   .botao.icone { width: 34px; padding: 0; }
   .campo { margin: 0 0 12px; }
+  .cfg select option { background: var(--superficie); color: var(--texto); }
   .campo > label, .cfg legend {
     display: block; margin: 0 0 6px; font-size: 12.5px; letter-spacing: 0.02em; color: var(--texto);
   }
   .campo > label .fraco, .cfg legend .fraco { font-size: 12px; }
   .linha-campo { display: flex; gap: 8px; align-items: stretch; }
   .linha-campo input { flex: 1; min-width: 0; }
-  .cfg input[type="text"], .cfg input[type="password"] {
+  .cfg input[type="text"], .cfg input[type="password"], .cfg select {
     width: 100%; min-height: 36px; padding: 7px 10px; font: inherit; font-size: 14px;
     color: var(--texto); background: var(--superficie); border: 1px solid var(--linha); border-radius: 3px;
   }
   .cfg input.chave { font-family: var(--f-dados); font-size: 13px; letter-spacing: 0.02em; }
-  .cfg input[type="text"]:focus, .cfg input[type="password"]:focus { outline: none; border-color: var(--primaria); }
+  .cfg input[type="text"]:focus, .cfg input[type="password"]:focus, .cfg select:focus { outline: none; border-color: var(--primaria); }
   .cfg input:focus-visible { outline: 2px solid var(--primaria); outline-offset: 1px; }
   .cfg input[type="checkbox"], .cfg input[type="radio"] { accent-color: var(--primaria); width: 16px; height: 16px; margin: 0; flex: none; }
   .cfg fieldset { margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
@@ -911,6 +912,11 @@
           <label for="cfg-nome">Como devo te chamar? <span class="fraco">(opcional)</span></label>
           <input id="cfg-nome" type="text" maxlength="40" autocomplete="off" spellcheck="false">
         </div>
+        <div class="campo">
+          <label for="cfg-idioma">Em que idioma conversamos?</label>
+          <select id="cfg-idioma"></select>
+          <p class="fraco pequeno">Eu fico preso neste idioma: não tento adivinhar outro.</p>
+        </div>
         <fieldset id="cfg-fonte">
           <legend>Qual voz eu uso?</legend>
           <label class="check"><input id="cfg-fonte-google" type="radio" name="cfg-fonte" value="google"> Voz do Google <span class="fraco">— grátis, escolha abaixo</span></label>
@@ -925,6 +931,8 @@
         <h2>Som</h2>
         <label class="check"><input id="cfg-fone" type="checkbox"> Estou usando fone de ouvido</label>
         <p class="fraco pequeno">Sem fone, eu evito me ouvir pela caixa de som (fico surdo enquanto falo).</p>
+        <label class="check"><input id="cfg-barulho" type="checkbox"> Ambiente barulhento <span class="fraco">(TV, gente conversando, ventilador)</span></label>
+        <p class="fraco pequeno">Ligado, eu só escuto a voz que se destaca do barulho de fundo. Fale um pouco mais perto do microfone.</p>
         <div class="linha-visual">
           <button id="cfg-testar-som" class="botao" type="button">Testar som</button>
           <button id="cfg-testar-mic" class="botao" type="button">Testar microfone</button>
@@ -2222,6 +2230,10 @@
     }
   }
 
+  const IDIOMAS_PADRAO = [
+    { id: "pt-BR", rotulo: "Português (Brasil)" }, { id: "pt-PT", rotulo: "Português (Portugal)" },
+    { id: "es-ES", rotulo: "Español" }, { id: "en-US", rotulo: "English" },
+  ];
   function normalizarEstado(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const e = b.elevenlabs && typeof b.elevenlabs === "object" ? b.elevenlabs : {};
@@ -2239,6 +2251,11 @@
       voz: textoOu(b.voz, textoOu(info.voz, "Charon")),
       nome: typeof b.nome === "string" ? b.nome : textoOu(info.nome, ""),
       fone: typeof b.fone === "boolean" ? b.fone : info.fone === true,
+      idioma: typeof b.idioma === "string" ? b.idioma : "pt-BR",
+      idiomas: Array.isArray(b.idiomas) && b.idiomas.length
+        ? b.idiomas.filter((i) => i && typeof i.id === "string" && typeof i.rotulo === "string")
+        : IDIOMAS_PADRAO,
+      ambiente_barulhento: b.ambiente_barulhento === true,
       visual: typeof b.visual === "string" ? b.visual : null,
       fonte_voz: b.fonte_voz === "elevenlabs" || (b.fonte_voz !== "google" && e.ativo === true) ? "elevenlabs" : "google",
       elevenlabs: {
@@ -2736,7 +2753,8 @@
     abas: [...el.config.querySelectorAll('[role="tab"]')],
     corpo: el.config.querySelector(".config-corpo"),
     status: $("config-status"), salvar: $("config-salvar"), fechar: $("config-fechar"), x: $("config-x"),
-    nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"), notaEleven: $("cfg-nota-eleven"),
+    nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"),
+    idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), notaEleven: $("cfg-nota-eleven"),
     visualNome: $("cfg-visual-nome"), escolherVisual: $("cfg-escolher-visual"),
     chaveFinal: $("cfg-chave-final"), chave: $("cfg-chave"), testar: $("cfg-testar"), chaveRes: $("cfg-chave-res"),
     criarChave: $("cfg-criar-chave"),
@@ -2804,6 +2822,14 @@
     const e = cfgEstado;
     cx.nome.value = e.nome;
     cx.fone.checked = e.fone;
+    cx.barulho.checked = e.ambiente_barulhento;
+    cx.idioma.replaceChildren(...e.idiomas.map((i) => {
+      const op = document.createElement("option");
+      op.value = i.id;
+      op.textContent = i.rotulo;
+      return op;
+    }));
+    cx.idioma.value = e.idiomas.some((i) => i.id === e.idioma) ? e.idioma : "pt-BR";
     painel.voz = montarVozes(cx.vozes, "cfg-voz", e.voz, (id) => {
       painel.voz = id;
       if (painel.fonte !== "google") definirFonte("google");
@@ -2846,7 +2872,7 @@
     painel.sujo = true;
     painel.avisouSujo = false;
   }
-  for (const no of [cx.nome, cx.fone, cx.chave, cx.elChave, cx.elVozId]) {
+  for (const no of [cx.nome, cx.fone, cx.idioma, cx.barulho, cx.chave, cx.elChave, cx.elVozId]) {
     no.addEventListener("input", marcarSujo);
     no.addEventListener("change", marcarSujo);
   }
@@ -3137,11 +3163,16 @@
       mudouPermissoes = true;
     }
 
-    // 3. preferencias (nome, voz do Google, fone)
-    const prefs = { nome: limparNome(cx.nome.value), voz: painel.voz, fone: cx.fone.checked };
+    // 3. preferencias (nome, voz do Google, fone, idioma, ambiente barulhento)
+    const prefs = {
+      nome: limparNome(cx.nome.value), voz: painel.voz, fone: cx.fone.checked,
+      idioma: cx.idioma.value || cfgEstado.idioma, ambiente_barulhento: cx.barulho.checked,
+    };
     const novaFonte = eleven.salvar ? cfgEstado.fonte_voz : (painel.fonte || cfgEstado.fonte_voz);
     if (novaFonte !== cfgEstado.fonte_voz) prefs.fonte_voz = novaFonte;
-    if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone || "fonte_voz" in prefs) {
+    if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone
+      || prefs.idioma !== cfgEstado.idioma || prefs.ambiente_barulhento !== cfgEstado.ambiente_barulhento
+      || "fonte_voz" in prefs) {
       r = await api("salvar_preferencias", prefs);
       if (!deuCerto(r)) { falhar("geral", mensagemDe(r, "Não consegui salvar as preferências.")); return; }
       avisoExtra = [avisoExtra, mensagemDe(r, "")].filter(Boolean).join(" ");

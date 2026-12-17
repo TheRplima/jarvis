@@ -25,7 +25,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import urlsplit
 
-from jarvis import __version__, armazenamento, atualizacao, avisos, mudo, verificacao, vozes
+from jarvis import (
+    __version__,
+    armazenamento,
+    atualizacao,
+    avisos,
+    idiomas,
+    mudo,
+    verificacao,
+    vozes,
+)
 from jarvis.config import Settings
 from jarvis.logging_setup import registrar_segredos
 from jarvis.microfone import MSG_EM_USO, TesteMicrofone, tocar_pcm
@@ -94,6 +103,8 @@ MSG_PREFS_DO_ENV = (
 MSG_NOME = "O nome pode ter até 40 letras, numa linha só."
 MSG_VOZ = "Escolha uma das vozes da lista."
 MSG_FONE = "Opção de fone inválida."
+MSG_IDIOMA = "Escolha um dos idiomas da lista."
+MSG_BARULHO = "Opção de ambiente barulhento inválida."
 MSG_FONTE = "Escolha a voz do Google ou a voz do ElevenLabs."
 MSG_FONTE_SEM_EL = "Configure a voz do ElevenLabs na aba Voz personalizada antes de ligá-la."
 MSG_DADOS = "Dados inválidos."
@@ -193,6 +204,9 @@ def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> di
         "voz": settings.voice,
         "nome": settings.user_name,
         "fone": settings.headphones,
+        "idioma": settings.idioma,
+        "idiomas": idiomas.lista_para_janela(),
+        "ambiente_barulhento": settings.ambiente_barulhento,
         "visual": visual,
         # "google" | "elevenlabs": qual voz o Jarvis usa agora (escolha da engrenagem).
         "fonte_voz": "elevenlabs" if settings.uses_elevenlabs else "google",
@@ -414,7 +428,7 @@ class ApiJs:
     # ----------------------------------------------------------- preferencias
     @_seguro(_falha)
     def salvar_preferencias(self, dados: object) -> dict[str, Any]:
-        """Salva ``{nome, voz, fone, fonte_voz}`` (qualquer subconjunto) no preferencias.json.
+        """Salva ``{nome, voz, fone, idioma, ambiente_barulhento, fonte_voz}`` (qualquer parte).
 
         ``fonte_voz`` ("google" | "elevenlabs") escolhe qual voz o Jarvis usa sem apagar a
         chave do ElevenLabs: com "google", ele fala com a voz do Google escolhida aqui.
@@ -437,6 +451,14 @@ class ApiJs:
             if not isinstance(dados["fone"], bool):
                 return {"ok": False, "mensagem": MSG_FONE}
             alteracoes[preferencias.CHAVE_FONE] = dados["fone"]
+        if "idioma" in dados:
+            if not idiomas.idioma_valido(dados["idioma"]):
+                return {"ok": False, "mensagem": MSG_IDIOMA}
+            alteracoes[preferencias.CHAVE_IDIOMA] = dados["idioma"]
+        if "ambiente_barulhento" in dados:
+            if not isinstance(dados["ambiente_barulhento"], bool):
+                return {"ok": False, "mensagem": MSG_BARULHO}
+            alteracoes[preferencias.CHAVE_BARULHO] = dados["ambiente_barulhento"]
         if "fonte_voz" in dados:
             fonte = dados["fonte_voz"]
             if fonte not in preferencias.FONTES_VOZ:
@@ -462,6 +484,11 @@ class ApiJs:
             preferencias.CHAVE_NOME: ("JARVIS_NOME_USUARIO", settings.user_name),
             preferencias.CHAVE_VOZ: ("JARVIS_VOZ", settings.voice),
             preferencias.CHAVE_FONE: ("JARVIS_FONE", settings.headphones),
+            preferencias.CHAVE_IDIOMA: ("JARVIS_IDIOMA", settings.idioma),
+            preferencias.CHAVE_BARULHO: (
+                "JARVIS_AMBIENTE_BARULHENTO",
+                settings.ambiente_barulhento,
+            ),
         }
         presas = [
             variavel
