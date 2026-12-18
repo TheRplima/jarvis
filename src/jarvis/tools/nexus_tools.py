@@ -194,6 +194,20 @@ def _pendencias(p: Projecao) -> str:
     return texto + "."
 
 
+# Metricas que cada assunto usa: o aviso de "incompleto" so sai se UMA DELAS deu erro.
+# ("partial" no exporter e comum: basta faltar dado de qualquer uma das ~130 metricas.)
+METRICAS_DO_ASSUNTO: dict[str, frozenset[str]] = {
+    "ultimo_treino": frozenset({"training_last_tonnage", "training_last_sets"}),
+    "proximo_treino": frozenset({"next_workout", "next_workout_date"}),
+    "alimentacao_hoje": frozenset(
+        {"nutrition_next_meal", "calories", "protein", "nutrition_reference"}
+    ),
+    "sono_recuperacao": frozenset(
+        {"sleep_duration", "sleep_score", "readiness", "hrv", "resting_hr", "health_recovery_today"}
+    ),
+    "pendencias": frozenset({"operational_attention"}),
+}
+
 _RESUMOS = {
     "ultimo_treino": _ultimo_treino,
     "proximo_treino": _proximo_treino,
@@ -235,7 +249,7 @@ class NexusTools:
             logger.warning("nexus: nao consegui resumir %s", chave, exc_info=True)
             return "O Nexus respondeu, mas não consegui entender esse dado. Não vou chutar."
         aviso = ""
-        if projecao.status_exporter not in ("ok", "desconhecido"):
-            aviso = " Atenção: o Nexus avisou que a projeção está incompleta."
+        if projecao.status_exporter == "error" or METRICAS_DO_ASSUNTO[chave] & projecao.com_erro:
+            aviso = " Atenção: o Nexus avisou erro em parte desses dados."
         logger.info("nexus_consultar %s: ok (exporter %s)", chave, projecao.status_exporter)
         return f"{CABECALHO} {resumo}{aviso}"

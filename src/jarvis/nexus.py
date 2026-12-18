@@ -65,6 +65,8 @@ class Projecao:
     exportado_em: str
     status_exporter: str
     metricas: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
+    # Metricas que o exporter disse que deram ERRO (de "exporter.errors": "metrica: erro").
+    com_erro: frozenset[str] = frozenset()
 
     @property
     def hoje(self) -> str:
@@ -116,10 +118,15 @@ def interpretar(dados: object) -> Projecao:
     exporter = dados.get("exporter")
     status = exporter.get("status") if isinstance(exporter, Mapping) else None
     exportado = dados.get("exported_at")
+    erros = exporter.get("errors") if isinstance(exporter, Mapping) else None
+    com_erro = frozenset(
+        str(item).split(":", 1)[0].strip() for item in erros or [] if isinstance(item, str)
+    )
     return Projecao(
         exportado_em=exportado if isinstance(exportado, str) else "",
         status_exporter=status if isinstance(status, str) else "desconhecido",
         metricas={str(k): v for k, v in metricas.items() if isinstance(v, Mapping)},
+        com_erro=com_erro,
     )
 
 

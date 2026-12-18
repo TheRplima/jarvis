@@ -270,11 +270,21 @@ def test_pendencias() -> None:
     assert "2 pendência(s)" in texto and "Registrar sono" in texto and "Fechar dia" in texto
 
 
-def test_projecao_parcial_avisa() -> None:
+def test_parcial_so_avisa_se_a_metrica_do_assunto_deu_erro() -> None:
     corpo = _projecao(operational_attention=_metrica(0))
     corpo["exporter"]["status"] = "partial"
+    corpo["exporter"]["missing"] = ["weight", "hrv"]
+    corpo["exporter"]["errors"] = ["sleep_score: arquivo ilegivel"]
+    ferramenta = NexusTools(_cliente(Servidor(corpo=corpo)))
+    assert "Atenção" not in ferramenta.nexus_consultar("pendencias")
+    assert "erro em parte" in ferramenta.nexus_consultar("sono_recuperacao")
+
+
+def test_exporter_com_erro_geral_avisa() -> None:
+    corpo = _projecao(operational_attention=_metrica(0))
+    corpo["exporter"]["status"] = "error"
     texto = NexusTools(_cliente(Servidor(corpo=corpo))).nexus_consultar("pendencias")
-    assert "incompleta" in texto
+    assert "erro em parte" in texto
 
 
 def test_erro_do_cliente_vira_frase() -> None:
