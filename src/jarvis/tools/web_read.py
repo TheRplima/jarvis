@@ -31,6 +31,7 @@ from typing import Any, TypeVar
 from urllib.parse import parse_qs, quote_plus, urljoin, urlsplit
 
 from jarvis import __version__
+from jarvis.rede import contexto_ssl
 from jarvis.tools import net_guard
 
 logger = logging.getLogger(__name__)
@@ -187,7 +188,10 @@ def baixar(
     with httpx.Client(
         transport=transporte,
         follow_redirects=False,
-        trust_env=False,  # sem proxy, .netrc nem certificados do ambiente
+        trust_env=False,  # sem proxy nem .netrc do ambiente
+        # Certificados do Windows (truststore), como a voz e o Spotify: com antivirus que
+        # inspeciona HTTPS, o certifi recusaria todo site. A verificacao continua ligada.
+        verify=contexto_ssl(),
         timeout=httpx.Timeout(TIMEOUT_LEITURA_S, connect=TIMEOUT_CONEXAO_S),
         headers={
             "User-Agent": USER_AGENT,

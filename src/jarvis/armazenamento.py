@@ -10,7 +10,9 @@ Regras:
   ficam exatamente como estavam;
 - valores so com caracteres seguros (sem quebra de linha, aspas, espaco, ``#`` ou ``$``), para
   ninguem conseguir injetar outra variavel pelo valor;
-- nenhum valor e escrito em log ou devolvido em mensagem.
+- nenhum valor e escrito em log ou devolvido em mensagem;
+- no Windows, as chaves de verdade (``SEGREDOS_CIFRADOS``) sao gravadas cifradas com o DPAPI
+  (veja ``jarvis.cofre``) e abertas na leitura; valores antigos em texto puro continuam valendo.
 """
 
 from __future__ import annotations
@@ -22,6 +24,8 @@ import re
 import tempfile
 from collections.abc import Mapping
 from pathlib import Path
+
+from jarvis import cofre
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +49,10 @@ CHAVES_PERMITIDAS: frozenset[str] = frozenset(
     }
 )
 
+# Variaveis que sao segredo de verdade: cifradas no disco (o resto e so configuracao).
+SEGREDOS_CIFRADOS: frozenset[str] = frozenset(
+    {GEMINI_API_KEY, ELEVENLABS_API_KEY, SPOTIFY_REFRESH_TOKEN}
+)
 _VALOR_SEGURO = re.compile(r"[A-Za-z0-9_.:\-]{1,256}")
 _LINHA_VARIAVEL = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
 
@@ -112,7 +120,11 @@ def salvar_segredos(alteracoes: Mapping[str, str | None], caminho: Path | None =
     try:
         arquivo = caminho or caminho_env_usuario()
         linhas = _ler_linhas(arquivo)
-        novas = _aplicar(linhas, alteracoes)
+        gravar = {
+            nome: cofre.proteger(valor) if valor and nome in SEGREDOS_CIFRADOS else valor
+            for nome, valor in alteracoes.items()
+        }
+        novas = _aplicar(linhas, gravar)
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         descritor, temporario = tempfile.mkstemp(prefix=".env-", suffix=".tmp", dir=arquivo.parent)
         with os.fdopen(descritor, "w", encoding="utf-8", newline="\n") as saida:
@@ -166,7 +178,9 @@ def ler_env_usuario(caminho: Path | None = None) -> dict[str, str]:
     except (OSError, UnicodeError, ValueError):
         logger.warning("nao consegui ler o .env do usuario", exc_info=True)
         return {}
-    return {k: v for k, v in valores.items() if isinstance(k, str) and isinstance(v, str)}
+    return {
+        k: cofre.revelar(v) for k, v in valores.items() if isinstance(k, str) and isinstance(v, str)
+    }
 
 
 def _ler_linhas(arquivo: Path) -> list[str]:

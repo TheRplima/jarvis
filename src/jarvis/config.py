@@ -144,7 +144,10 @@ def _ler_dotenv(caminho: Path | None) -> dict[str, str]:
         valores = dotenv_values(stream=io.StringIO(ler_texto_env(caminho)))
     except (OSError, UnicodeDecodeError, ValueError):
         return {}
-    return {chave: valor for chave, valor in valores.items() if isinstance(valor, str)}
+    from jarvis.cofre import revelar
+
+    # Segredos gravados pela janela vem cifrados (DPAPI); texto puro volta igual.
+    return {chave: revelar(valor) for chave, valor in valores.items() if isinstance(valor, str)}
 
 
 class _Fontes:

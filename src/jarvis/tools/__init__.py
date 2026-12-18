@@ -19,6 +19,7 @@ from jarvis.errors import safe_tool
 from jarvis.logging_setup import registrar_segredos
 from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
+from jarvis.tools.conteudo_externo import GuardaConteudoExterno
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.lembrete_tools import LembreteTools
 from jarvis.tools.media_tools import MediaTools
@@ -91,6 +92,27 @@ def _com_permissao(
     return checar
 
 
+def _com_guarda(
+    nome: str, func: Callable[..., str], guarda: GuardaConteudoExterno
+) -> Callable[..., str]:
+    """Embrulha a ferramenta com a barreira de conteudo externo (``conteudo_externo.py``).
+
+    Antes: recusa acoes de rede se a conversa leu conteudo de fora desde a ultima fala do
+    senhor. Depois: marca a conversa quando a ferramenta trouxe conteudo de fora.
+    """
+
+    @functools.wraps(func)
+    def conferir(*args: Any, **kwargs: Any) -> str:
+        recusa = guarda.bloqueio(nome, kwargs)
+        if recusa is not None:
+            return recusa
+        resultado = func(*args, **kwargs)
+        guarda.registrar_resultado(nome, resultado)
+        return resultado
+
+    return conferir
+
+
 class ToolRegistry:
     """Monta as ferramentas, embrulha cada uma com ``safe_tool`` e entrega a lista fechada."""
 
@@ -110,6 +132,7 @@ class ToolRegistry:
         """
         self._settings = settings
         self._permissoes_atuais = permissoes_atuais or _permissoes_salvas
+        self._guarda_externo = GuardaConteudoExterno()
         # O log apaga o valor exato das chaves em uso, qualquer que seja o formato delas.
         registrar_segredos(settings.api_key, settings.elevenlabs_api_key)
         # A pasta de dados do usuario guarda as chaves (.env): nenhuma acao mexe nela.
@@ -143,9 +166,19 @@ class ToolRegistry:
                 if name in self._tools:
                     raise ValueError(f"ferramenta duplicada: {name}")
                 self._tools[name] = _com_permissao(
-                    name, safe_tool(getattr(provider, name)), self._permissoes_atuais
+                    name,
+                    _com_guarda(name, safe_tool(getattr(provider, name)), self._guarda_externo),
+                    self._permissoes_atuais,
                 )
         logger.info("ferramentas registradas: %s", ", ".join(self._tools))
+
+    def nova_fala_do_senhor(self) -> None:
+        """O senhor falou ou digitou de novo: libera as acoes de rede (veja conteudo_externo)."""
+        self._guarda_externo.nova_fala()
+
+    def marcar_conteudo_externo(self, nome: str, resultado: str = "") -> None:
+        """Conteudo de fora entrou na conversa sem passar por uma ferramenta (botao do olho)."""
+        self._guarda_externo.registrar_resultado(nome, resultado)
 
     def _outros_drives(self) -> bool:
         return permissoes.outros_drives(_ler_permissoes(self._permissoes_atuais))

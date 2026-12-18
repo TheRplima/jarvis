@@ -6,6 +6,25 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
+## [Não lançado] - fork TheRplima
+
+### Segurança
+
+- **Barreira contra prompt injection indireto no código** (`tools/conteudo_externo.py`): depois
+  que o Jarvis lê conteúdo de fora (site, pesquisa, arquivo ou tela), ele recusa abrir sites e
+  pesquisar até o senhor falar de novo. Exceção: ler um link que apareceu numa pesquisa feita
+  antes ("pesquisa e me conta" continua funcionando). Antes, essa regra existia só no prompt.
+- **Chaves cifradas no disco** (`cofre.py`): no Windows, a chave do Google, a do ElevenLabs e o
+  acesso ao Spotify ficam cifrados com o DPAPI em `%APPDATA%\Jarvis\.env`, presos à conta do
+  Windows. Valores antigos em texto puro continuam valendo e são cifrados na próxima gravação.
+- **`open_website` só abre sites públicos**: endereços da rede de casa (roteador, impressora,
+  localhost) são recusados, como já acontecia na leitura de páginas.
+
+### Corrigido
+
+- **Ler sites com antivírus que inspeciona HTTPS**: `read_webpage` e `search_web_results`
+  passam a usar os certificados do Windows (`truststore`), como a voz e o Spotify.
+
 ## [1.0.2] - 2026-12-18
 
 ### Adicionado

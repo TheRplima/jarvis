@@ -17,7 +17,7 @@ import webbrowser
 from collections.abc import Callable
 from urllib.parse import quote_plus, urlsplit
 
-from jarvis.tools import web_read
+from jarvis.tools import net_guard, web_read
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,11 @@ SEARCH_MAX_CHARS = 200
 MSG_ENDERECO = (
     "Esse endereço não parece um site comum (é longo demais ou tem partes estranhas). "
     "Não abri. Diga só o nome do site, como youtube.com."
+)
+MSG_REDE_LOCAL = (
+    "Esse endereço é da sua rede de casa ou do próprio computador (roteador, impressora, "
+    "localhost). Por segurança eu só abro sites da internet. Se quiser, abra esse direto no "
+    "navegador."
 )
 MSG_PESQUISA_LONGA = "Essa pesquisa é comprida demais. Diga em poucas palavras o que procurar."
 _ESQUEMA = re.compile(r"^[a-z][a-z0-9+.\-]*:", re.IGNORECASE)
@@ -74,6 +79,7 @@ class WebTools:
         abrir: Callable[[str], object] | None = None,
         buscar: web_read.Buscador | None = None,
         pesquisador: Callable[[str], list[web_read.Resultado]] | None = None,
+        conferir: Callable[[str], object] | None = None,
     ) -> None:
         """Cria as ferramentas de internet.
 
@@ -81,8 +87,11 @@ class WebTools:
             abrir: abre uma URL (injetavel em testes). None usa o navegador padrao.
             buscar: baixa uma pagina (url -> ``web_read.Resposta``); None usa a internet.
             pesquisador: pesquisa (termo -> resultados); None usa o DuckDuckGo.
+            conferir: url -> destino ou None se nao for site publico (injetavel em testes);
+                None usa ``net_guard.destino_publico``.
         """
         self._abrir = abrir
+        self._conferir = conferir or net_guard.destino_publico
         self._buscar = buscar or web_read.baixar
         self._pesquisador = pesquisador or web_read.pesquisar
 
@@ -99,6 +108,11 @@ class WebTools:
         if url is None:
             logger.warning("endereco recusado: %r", str(endereco)[:80])
             return MSG_ENDERECO
+        # O navegador tem os cookies e a rede do senhor: um texto injetado poderia mandar
+        # abrir o roteador ou um servico local com uma acao no endereco (CSRF). So publico.
+        if self._conferir(url) is None:
+            logger.warning("endereco local recusado no navegador: %r", url[:80])
+            return MSG_REDE_LOCAL
         self._abrir_url(url)
         logger.info("site aberto: %s", url)
         return f"Site aberto: {url}"

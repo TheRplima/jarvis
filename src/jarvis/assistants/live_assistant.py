@@ -588,8 +588,11 @@ class LiveAssistant:
                 if content and content.input_transcription and content.input_transcription.text:
                     user_text += content.input_transcription.text
                     self._heard_at, self._answer_logged = time.monotonic(), False
-                    if content.input_transcription.text.strip() and not self._turn_answered:
-                        self._arm_reply_deadline()  # o senhor falou: conta o tempo de resposta
+                    if content.input_transcription.text.strip():
+                        # Fala nova do senhor: ordens dele voltam a valer para a internet.
+                        self._nova_fala_no_registro()
+                        if not self._turn_answered:
+                            self._arm_reply_deadline()  # o senhor falou: conta o tempo
                 if self._from_model(message):
                     self._model_replied()
                 if message.data:
@@ -626,6 +629,15 @@ class LiveAssistant:
             # Uma sessao estranha que termina o receive() sem mensagem nao pode girar sem
             # ceder a vez (congelaria o loop inteiro: microfone, voz e janela).
             await asyncio.sleep(0)
+
+    def _nova_fala_no_registro(self) -> None:
+        avisar = getattr(self.registry, "nova_fala_do_senhor", None)
+        if avisar is None:
+            return
+        try:
+            avisar()
+        except Exception:  # noqa: BLE001 - a barreira nunca derruba a conversa
+            logger.debug("falha ao avisar fala nova ao registro", exc_info=True)
 
     @staticmethod
     def _from_model(message: Any) -> bool:
@@ -932,6 +944,9 @@ class LiveAssistant:
             return False, MSG_TELA_FALHA_ENVIO
         finally:
             del imagem  # nenhuma copia fica guardada
+        marcar = getattr(self.registry, "marcar_conteudo_externo", None)
+        if marcar is not None:
+            marcar(tela_tools.NOME)  # o que esta na tela e conteudo de fora
         self._notify_tool(tela_tools.NOME, ok=True)
         self._arm_reply_deadline()  # imagem enviada: espera a resposta dele
         return True, ""
