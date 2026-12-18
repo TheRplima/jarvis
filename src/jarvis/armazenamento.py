@@ -38,6 +38,8 @@ ELEVENLABS_MODEL = "ELEVENLABS_MODEL"
 # Spotify (opcional): o Client ID e publico; o refresh token e segredo (vem do login).
 SPOTIFY_CLIENT_ID = "SPOTIFY_CLIENT_ID"
 SPOTIFY_REFRESH_TOKEN = "SPOTIFY_REFRESH_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
+# Nexus (opcional): token da projecao de saude (rota so leitura do OpenClaw).
+NEXUS_HEALTH_TOKEN = "NEXUS_HEALTH_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
 CHAVES_PERMITIDAS: frozenset[str] = frozenset(
     {
         GEMINI_API_KEY,
@@ -46,12 +48,13 @@ CHAVES_PERMITIDAS: frozenset[str] = frozenset(
         ELEVENLABS_MODEL,
         SPOTIFY_CLIENT_ID,
         SPOTIFY_REFRESH_TOKEN,
+        NEXUS_HEALTH_TOKEN,
     }
 )
 
 # Variaveis que sao segredo de verdade: cifradas no disco (o resto e so configuracao).
 SEGREDOS_CIFRADOS: frozenset[str] = frozenset(
-    {GEMINI_API_KEY, ELEVENLABS_API_KEY, SPOTIFY_REFRESH_TOKEN}
+    {GEMINI_API_KEY, ELEVENLABS_API_KEY, SPOTIFY_REFRESH_TOKEN, NEXUS_HEALTH_TOKEN}
 )
 _VALOR_SEGURO = re.compile(r"[A-Za-z0-9_.:\-]{1,256}")
 _LINHA_VARIAVEL = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")

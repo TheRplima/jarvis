@@ -23,6 +23,7 @@ from jarvis.tools.conteudo_externo import GuardaConteudoExterno
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.lembrete_tools import LembreteTools
 from jarvis.tools.media_tools import MediaTools
+from jarvis.tools.nexus_tools import NexusTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.spotify_tools import SpotifyTools
@@ -158,6 +159,7 @@ class ToolRegistry:
             MediaTools(),
             SpotifyTools(),
             TelaTools(),
+            NexusTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

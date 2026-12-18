@@ -8,6 +8,16 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ## [Não lançado] - fork TheRplima
 
+### Adicionado
+
+- **Nexus (só leitura)**: nova ferramenta `nexus_consultar` e permissão **Consultar o Nexus**
+  (desligada por padrão). O Jarvis lê a projeção de saúde do Nexus (`GET /health/projection` no
+  gateway do OpenClaw, só no próprio computador, token próprio cifrado no `.env` do usuário) e
+  resume o último treino, o próximo treino, a alimentação de hoje, o sono e as pendências. Não
+  grava nada no Nexus e não manda nada pelo WhatsApp. Token recusado não é tentado de novo (para
+  não bloquear o Home Assistant pelo limite de tentativas). O resultado conta como conteúdo
+  externo na barreira de segurança.
+
 ### Segurança
 
 - **Barreira contra prompt injection indireto no código** (`tools/conteudo_externo.py`): depois

@@ -356,6 +356,7 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "outros_drives": False,
         "dia_a_dia": False,
         "tela": False,
+        "nexus": False,
     }
     _sem_erros(m)
     m.fechar()

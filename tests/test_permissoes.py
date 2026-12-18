@@ -28,6 +28,7 @@ DESLIGADO = {
     "outros_drives": False,
     "dia_a_dia": False,
     "tela": False,
+    "nexus": False,
 }
 TUDO = {
     "arquivos": "ler_gravar_excluir",
@@ -37,6 +38,7 @@ TUDO = {
     "outros_drives": True,
     "dia_a_dia": True,
     "tela": True,
+    "nexus": True,
 }
 
 # Contrato da rodada 0.9: ferramenta -> o que precisa estar ligado.
@@ -73,6 +75,7 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "spotify_now_playing": ("dia_a_dia", True),
     "spotify_add_to_queue": ("dia_a_dia", True),
     "look_at_screen": ("tela", True),
+    "nexus_consultar": ("nexus", True),
 }
 
 
@@ -569,6 +572,7 @@ def test_permissoes_estado(prefs: Path) -> None:
         "outros_drives",
         "dia_a_dia",
         "tela",
+        "nexus",
     ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]

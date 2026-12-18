@@ -52,6 +52,7 @@ EXPECTED_NAMES = [
     "spotify_add_to_queue",
     # tela
     "look_at_screen",
+    "nexus_consultar",
 ]
 
 
