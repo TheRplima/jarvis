@@ -18,6 +18,7 @@ import httpx
 
 from jarvis.assistants.elevenlabs_voice import ElevenLabsError, ElevenLabsVoice
 from jarvis.errors import _cadeia, _codigo, _texto, erro_de_autenticacao
+from jarvis.rede import contexto_ssl
 
 __all__ = ["erro_de_autenticacao"]
 
@@ -247,7 +248,9 @@ def listar_vozes_elevenlabs(
         return {"ok": False, "vozes": [], "mensagem": EL_MSG_FORMATO}
     assert isinstance(chave, str)
     try:
-        with httpx.Client(timeout=ELEVENLABS_TIMEOUT, transport=transport) as cliente:
+        with httpx.Client(
+            timeout=ELEVENLABS_TIMEOUT, transport=transport, verify=contexto_ssl()
+        ) as cliente:
             resposta = cliente.get(
                 ELEVENLABS_VOICES_URL,
                 headers={"xi-api-key": chave, "accept": "application/json"},

@@ -735,3 +735,40 @@ def test_idioma_e_ambiente_barulhento_na_engrenagem(abrir: Any, pastas: dict[str
     settings = m.carregar()
     assert (settings.idioma, settings.ambiente_barulhento) == ("es-ES", True)
     _sem_erros(m)
+
+
+def test_personalidade_na_engrenagem(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Engrenagem > Geral: escolher a personalidade (padrao: mordomo)."""
+    _configurar(pastas)
+    m = abrir()
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-geral")
+    assert m.ate("document.querySelectorAll('#cfg-personalidade option').length === 7")
+    assert m.pg.eval_on_selector("#cfg-personalidade", "s => s.value") == "mordomo"
+    m.pg.select_option("#cfg-personalidade", "oxente")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    assert m.carregar().personalidade == "oxente"
+    # o rosto da Oxente IA vira o visual e "Trocar visual" some
+    assert m.ate("document.getElementById('btn-trocar').hidden === true", 4000)
+    assert m.ate("document.getElementById('nome-visual').textContent === 'Oxente IA'", 4000)
+    # volta para o mordomo (o painel continua aberto): botao volta e o rosto sai
+    m.pg.select_option("#cfg-personalidade", "mordomo")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('btn-trocar').hidden === false", 8000)
+    assert m.ate("document.getElementById('nome-visual').textContent !== 'Oxente IA'", 4000)
+    _sem_erros(m)
+
+
+def test_anti_eco_na_engrenagem(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Engrenagem > Geral > Som: ligar o anti-eco forte."""
+    _configurar(pastas)
+    m = abrir()
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-geral")
+    assert not m.pg.is_checked("#cfg-eco")
+    m.pg.check("#cfg-eco")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    assert m.carregar().anti_eco is True
+    _sem_erros(m)

@@ -32,6 +32,7 @@ from jarvis import (
     avisos,
     idiomas,
     mudo,
+    personalidades,
     verificacao,
     vozes,
 )
@@ -105,6 +106,8 @@ MSG_VOZ = "Escolha uma das vozes da lista."
 MSG_FONE = "Opção de fone inválida."
 MSG_IDIOMA = "Escolha um dos idiomas da lista."
 MSG_BARULHO = "Opção de ambiente barulhento inválida."
+MSG_PERSONALIDADE = "Escolha uma das personalidades da lista."
+MSG_ANTI_ECO = "Opção de anti-eco inválida."
 MSG_FONTE = "Escolha a voz do Google ou a voz do ElevenLabs."
 MSG_FONTE_SEM_EL = "Configure a voz do ElevenLabs na aba Voz personalizada antes de ligá-la."
 MSG_DADOS = "Dados inválidos."
@@ -207,6 +210,9 @@ def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> di
         "idioma": settings.idioma,
         "idiomas": idiomas.lista_para_janela(),
         "ambiente_barulhento": settings.ambiente_barulhento,
+        "anti_eco": settings.anti_eco,
+        "personalidade": settings.personalidade,
+        "personalidades": personalidades.lista_para_janela(),
         "visual": visual,
         # "google" | "elevenlabs": qual voz o Jarvis usa agora (escolha da engrenagem).
         "fonte_voz": "elevenlabs" if settings.uses_elevenlabs else "google",
@@ -428,7 +434,7 @@ class ApiJs:
     # ----------------------------------------------------------- preferencias
     @_seguro(_falha)
     def salvar_preferencias(self, dados: object) -> dict[str, Any]:
-        """Salva ``{nome, voz, fone, idioma, ambiente_barulhento, fonte_voz}`` (qualquer parte).
+        """Salva ``{nome, voz, fone, idioma, personalidade, ambiente_barulhento, anti_eco, ...}``.
 
         ``fonte_voz`` ("google" | "elevenlabs") escolhe qual voz o Jarvis usa sem apagar a
         chave do ElevenLabs: com "google", ele fala com a voz do Google escolhida aqui.
@@ -459,6 +465,14 @@ class ApiJs:
             if not isinstance(dados["ambiente_barulhento"], bool):
                 return {"ok": False, "mensagem": MSG_BARULHO}
             alteracoes[preferencias.CHAVE_BARULHO] = dados["ambiente_barulhento"]
+        if "anti_eco" in dados:
+            if not isinstance(dados["anti_eco"], bool):
+                return {"ok": False, "mensagem": MSG_ANTI_ECO}
+            alteracoes[preferencias.CHAVE_ANTI_ECO] = dados["anti_eco"]
+        if "personalidade" in dados:
+            if not personalidades.personalidade_valida(dados["personalidade"]):
+                return {"ok": False, "mensagem": MSG_PERSONALIDADE}
+            alteracoes[preferencias.CHAVE_PERSONALIDADE] = dados["personalidade"]
         if "fonte_voz" in dados:
             fonte = dados["fonte_voz"]
             if fonte not in preferencias.FONTES_VOZ:
@@ -485,6 +499,8 @@ class ApiJs:
             preferencias.CHAVE_VOZ: ("JARVIS_VOZ", settings.voice),
             preferencias.CHAVE_FONE: ("JARVIS_FONE", settings.headphones),
             preferencias.CHAVE_IDIOMA: ("JARVIS_IDIOMA", settings.idioma),
+            preferencias.CHAVE_PERSONALIDADE: ("JARVIS_PERSONALIDADE", settings.personalidade),
+            preferencias.CHAVE_ANTI_ECO: ("JARVIS_ANTI_ECO", settings.anti_eco),
             preferencias.CHAVE_BARULHO: (
                 "JARVIS_AMBIENTE_BARULHENTO",
                 settings.ambiente_barulhento,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from jarvis import idiomas
+from jarvis import idiomas, personalidades
 
 
 def build_system_prompt(
@@ -13,6 +13,7 @@ def build_system_prompt(
     app_names: Sequence[str],
     user_name: str = "",
     idioma: str = idiomas.IDIOMA_PADRAO,
+    personalidade: str = personalidades.PERSONALIDADE_PADRAO,
 ) -> str:
     """Monta o texto de sistema do Jarvis: personalidade de mordomo e regras de uso.
 
@@ -23,6 +24,8 @@ def build_system_prompt(
             a persona generica. Em qualquer caso o usuario e chamado de "senhor".
         idioma: codigo do idioma da conversa (veja ``jarvis.idiomas``). Padrao: pt-BR. A
             trava do idioma vai no comeco e no fim, para o modelo nao "adivinhar" outra lingua.
+        personalidade: jeito de falar (veja ``jarvis.personalidades``). So vale em pt-BR; em
+            outro idioma ele e sempre o mordomo.
 
     Returns:
         Instrucao de sistema (as regras sao escritas em portugues; a fala sai no idioma escolhido).
@@ -35,6 +38,19 @@ def build_system_prompt(
     else:
         regra_idioma = f"IDIOMA: {escolhido.rotulo}, sempre. {escolhido.regra}"
         idioma_final = "o escolhido nas configuracoes"
+    tom_extra = (
+        personalidades.bloco_de_tom(personalidade)
+        if escolhido.codigo == idiomas.IDIOMA_PADRAO
+        else ""
+    )
+    tom = (
+        tom_extra
+        if tom_extra
+        else (
+            "Tom: mordomo elegante, calmo e formal, com ironia leve e seca. O jeito e de "
+            f'mordomo,\nmas o idioma e {idioma_final}. Chama o usuario de "senhor".'
+        )
+    )
     name = " ".join(user_name.split())
     owner = f"assistente pessoal de {name}" if name else "seu assistente pessoal"
     folders = "; ".join(f"{alias}: {path}" for alias, path in user_folders.items())
@@ -43,8 +59,7 @@ def build_system_prompt(
 
 Voce e o Jarvis, {owner}.
 {regra_idioma}
-Tom: mordomo elegante, calmo e formal, com ironia leve e seca. O jeito e de mordomo,
-mas o idioma e {idioma_final}. Chama o usuario de "senhor".
+{tom}
 Respostas CURTAS: uma frase na maioria das vezes, no maximo duas. Va direto ao ponto.
 FALA: voce e ouvido, nao lido. Frases curtas, com ritmo de conversa. Nada de listas,
 marcadores, emojis ou simbolos (*, #, /, %): diga em palavras. Numeros curtos por extenso

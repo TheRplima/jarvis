@@ -270,7 +270,8 @@ def test_orb_html_tem_os_dois_marcadores() -> None:
 
 def test_cada_visual_tem_arquivo_e_registra_o_proprio_id() -> None:
     """Cada id de VISUAIS tem visuais/<id>.js e vice-versa; cada arquivo registra o proprio id."""
-    arquivos = {arquivo.stem for arquivo in VISUAIS_DIR.glob("*.js")}
+    # rostos.js registra os rostos das personalidades (ocultos, fora da lista VISUAIS)
+    arquivos = {arquivo.stem for arquivo in VISUAIS_DIR.glob("*.js")} - {"rostos"}
     assert arquivos == set(VISUAIS), (
         f"faltando: {sorted(set(VISUAIS) - arquivos)}; sobrando: {sorted(arquivos - set(VISUAIS))}"
     )
@@ -464,3 +465,17 @@ def test_orb_html_tem_a_paleta_nuvem_completa() -> None:
         "falando": "#F0EEE9",
     }
     assert cores == esperado
+
+
+def test_rostos_das_personalidades_ficam_ocultos_e_sem_internet() -> None:
+    """rostos.js registra um rosto por personalidade (fora do mordomo), todos ocultos."""
+    from jarvis import personalidades
+
+    codigo = (VISUAIS_DIR / "rostos.js").read_text(encoding="utf-8")
+    assert not re.search(r"https?://", codigo, re.IGNORECASE)
+    assert "oculto: true" in codigo
+    for tipo in personalidades.PERSONALIDADES:
+        if tipo == "mordomo":
+            assert f"{tipo}:" not in codigo.split("var NOMES")[1]
+        else:
+            assert re.search(rf"\b{tipo}\s*:", codigo.split("var NOMES")[1]), tipo

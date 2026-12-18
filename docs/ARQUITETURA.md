@@ -1,6 +1,6 @@
 # Arquitetura do Jarvis
 
-Este documento descreve a versão 1.0.1 e explica como as peças se conectam. Se você está começando, leia de cima
+Este documento descreve a versão 1.0.2 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
 
 ## Fluxo do modo voz
@@ -343,6 +343,9 @@ lógica de voz.
 | `jarvis/tools/tela_tools.py` e `jarvis/tela.py` | `look_at_screen`: captura GDI da tela em memória (PNG, até 1280 px), limite de frequência e envio único para a sessão Live. Nada é gravado em disco. |
 | `jarvis/atualizacao.py` | Aviso de versão nova: consulta a Release mais recente no GitHub no máximo 1 vez por dia, compara versões e só aceita links de `github.com/mateusmirandaia/jarvis`. Nunca baixa nada. |
 | `jarvis/idiomas.py` | Os 4 idiomas da conversa (pt-BR padrão, pt-PT, es-ES, en-US) e a trava de idioma ("RESPOND IN ...") que vai no começo e no fim da persona. A sessão Live também manda o idioma como dica ao reconhecimento de fala; se o modelo recusar a dica, reconecta sem ela. |
+| `jarvis/personalidades.py` | As 7 personalidades (jeito de falar). Fora do mordomo, um bloco de tom substitui o tom de mordomo na persona e manda trocar o tratamento; as regras de segurança e de ferramentas não mudam. Só vale em pt-BR. |
+| `jarvis/rede.py` | `contexto_ssl()`: HTTPS com os certificados do sistema (`truststore`), para antivírus com verificação de HTTPS e redes de empresa não derrubarem a voz da ElevenLabs. |
+| Cauda do eco (`live_assistant._cauda_eco`) | Depois da fala, o microfone manda silêncio pela latência de saída da placa + 150 ms (800 ms no anti-eco forte). Com anti-eco forte ele fica surdo enquanto fala mesmo com fone marcado. |
 | `jarvis/assistants/portao_ruido.py` | Modo "ambiente barulhento": aprende o ruído de fundo, manda silêncio até aparecer uma voz bem acima dele (com 250 ms do começo guardados e 700 ms de folga no fim). Junto, a sessão usa sensibilidade baixa para o começo da fala. |
 | `jarvis/assistants/buffer_fala.py` | Pré-buffer da fala (`JARVIS_PREBUFFER_MS`) e preenchimento com silêncio limpo quando falta áudio no meio. |
 | `jarvis/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |

@@ -917,6 +917,11 @@
           <select id="cfg-idioma"></select>
           <p class="fraco pequeno">Eu fico preso neste idioma: não tento adivinhar outro.</p>
         </div>
+        <div class="campo">
+          <label for="cfg-personalidade">Qual é o meu jeito de falar?</label>
+          <select id="cfg-personalidade"></select>
+          <p class="fraco pequeno">Muda só o jeito de falar. As permissões e a segurança continuam iguais. Vale em Português (Brasil).</p>
+        </div>
         <fieldset id="cfg-fonte">
           <legend>Qual voz eu uso?</legend>
           <label class="check"><input id="cfg-fonte-google" type="radio" name="cfg-fonte" value="google"> Voz do Google <span class="fraco">— grátis, escolha abaixo</span></label>
@@ -933,6 +938,8 @@
         <p class="fraco pequeno">Sem fone, eu evito me ouvir pela caixa de som (fico surdo enquanto falo).</p>
         <label class="check"><input id="cfg-barulho" type="checkbox"> Ambiente barulhento <span class="fraco">(TV, gente conversando, ventilador)</span></label>
         <p class="fraco pequeno">Ligado, eu só escuto a voz que se destaca do barulho de fundo. Fale um pouco mais perto do microfone.</p>
+        <label class="check"><input id="cfg-eco" type="checkbox"> Anti-eco forte <span class="fraco">(eu me ouço pela caixa de som)</span></label>
+        <p class="fraco pequeno">Ligado, eu fico surdo enquanto falo e um pouquinho depois, para não responder à minha própria voz. Espere eu terminar para falar.</p>
         <div class="linha-visual">
           <button id="cfg-testar-som" class="botao" type="button">Testar som</button>
           <button id="cfg-testar-mic" class="botao" type="button">Testar microfone</button>
@@ -1245,6 +1252,8 @@
   let instAtual = null;
   let visualAnterior = null;    // id para o "Voltar"
   let escolheuNaTela = false;   // a pessoa ja escolheu um visual nesta sessao
+  let personalidadeAtual = "mordomo";
+  let visualEscolhido = null;   // visual do mordomo (volta a ele ao sair de uma personalidade)
   let transicao = null;         // {fase, inicio, proximo}
   const errosLogados = new Set();
   const area = { x: 0, y: 0, w: 1, h: 1 };
@@ -1292,7 +1301,8 @@
     const ordenados = [];
     for (const id of ORDEM) if (mapa.has(id)) ordenados.push(mapa.get(id));
     for (const d of lista) if (!ORDEM.includes(d.id)) ordenados.push(d);
-    return ordenados;
+    // Rostos das personalidades ficam fora da tela "Trocar visual": vem da personalidade.
+    return ordenados.filter((d) => !d.oculto);
   }
   function obterDef(id) {
     const lista = (window.JarvisVisuais && window.JarvisVisuais.lista) || [];
@@ -1401,6 +1411,24 @@
     if (!defAtual || document.hidden) { aplicarVisual(def); return; }
     transicao = { fase: "saindo", inicio: performance.now(), proximo: def };
     corpo.classList.add("trocando");
+  }
+
+  // Personalidade fora do mordomo: o rosto dela vira o visual e "Trocar visual" some.
+  // No mordomo, volta o visual que a pessoa escolheu.
+  function rostoDaPersonalidade(personalidade) {
+    if (typeof personalidade !== "string" || personalidade === "mordomo") return null;
+    const lista = (window.JarvisVisuais && window.JarvisVisuais.lista) || [];
+    return lista.find((d) => d.id === "rosto-" + personalidade) || null;
+  }
+  function sincronizarRosto(personalidade) {
+    const rosto = rostoDaPersonalidade(personalidade);
+    personalidadeAtual = personalidade;
+    el.btnTrocar.hidden = !!rosto;
+    if (rosto) {
+      if (defAtual !== rosto) trocarVisual(rosto.id);
+    } else if (defAtual && defAtual.oculto) {
+      trocarVisual(visualEscolhido || CONFIG.visual || PADRAO);
+    }
   }
 
   function salvarEscolha(id) {
@@ -2008,6 +2036,7 @@
 
   function escolher(id) {
     escolheuNaTela = true;
+    visualEscolhido = id;
     fecharEscolha();
     trocarVisual(id);
     salvarEscolha(obterDef(id).id);
@@ -2035,6 +2064,11 @@
     if (!el.escolha.hidden) { criarCartoes(); ajustarPrevias(); }
     // So troca se ainda esta no circulo de reserva ou se chegou o visual que devia abrir
     // (nunca desfaz uma escolha feita na tela).
+    const rosto = rostoDaPersonalidade(personalidadeAtual);
+    if (rosto) {
+      if (defAtual !== rosto) aplicarVisual(rosto);
+      return;
+    }
     const alvo = obterDef(CONFIG.visual || PADRAO);
     if (!escolheuNaTela && defAtual !== alvo && (defAtual === RESERVA || def === alvo)) {
       aplicarVisual(alvo);
@@ -2256,6 +2290,11 @@
         ? b.idiomas.filter((i) => i && typeof i.id === "string" && typeof i.rotulo === "string")
         : IDIOMAS_PADRAO,
       ambiente_barulhento: b.ambiente_barulhento === true,
+      anti_eco: b.anti_eco === true,
+      personalidade: typeof b.personalidade === "string" ? b.personalidade : "mordomo",
+      personalidades: Array.isArray(b.personalidades) && b.personalidades.length
+        ? b.personalidades.filter((p) => p && typeof p.id === "string" && typeof p.rotulo === "string")
+        : [{ id: "mordomo", rotulo: "Mordomo Jarvis (padrão)" }],
       visual: typeof b.visual === "string" ? b.visual : null,
       fonte_voz: b.fonte_voz === "elevenlabs" || (b.fonte_voz !== "google" && e.ativo === true) ? "elevenlabs" : "google",
       elevenlabs: {
@@ -2726,6 +2765,7 @@
     r = await api("concluir_configuracao");
     if (!deuCerto(r)) { falhar(mensagemDe(r, "Não consegui iniciar o Jarvis.")); return; }
     Object.assign(cfgEstado, prefs, { configurado: true, tem_chave: true, chave_final: mascara(chave), permissoes: perms });
+    sincronizarRosto(cfgEstado.personalidade);
     testeAssist.limpar();     // a chave nao fica no DOM
     restaurar();
     assist.concluindo = false;
@@ -2754,7 +2794,8 @@
     corpo: el.config.querySelector(".config-corpo"),
     status: $("config-status"), salvar: $("config-salvar"), fechar: $("config-fechar"), x: $("config-x"),
     nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"),
-    idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), notaEleven: $("cfg-nota-eleven"),
+    idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), personalidade: $("cfg-personalidade"),
+    eco: $("cfg-eco"), notaEleven: $("cfg-nota-eleven"),
     visualNome: $("cfg-visual-nome"), escolherVisual: $("cfg-escolher-visual"),
     chaveFinal: $("cfg-chave-final"), chave: $("cfg-chave"), testar: $("cfg-testar"), chaveRes: $("cfg-chave-res"),
     criarChave: $("cfg-criar-chave"),
@@ -2823,6 +2864,7 @@
     cx.nome.value = e.nome;
     cx.fone.checked = e.fone;
     cx.barulho.checked = e.ambiente_barulhento;
+    cx.eco.checked = e.anti_eco;
     cx.idioma.replaceChildren(...e.idiomas.map((i) => {
       const op = document.createElement("option");
       op.value = i.id;
@@ -2830,6 +2872,14 @@
       return op;
     }));
     cx.idioma.value = e.idiomas.some((i) => i.id === e.idioma) ? e.idioma : "pt-BR";
+    cx.personalidade.replaceChildren(...e.personalidades.map((p) => {
+      const op = document.createElement("option");
+      op.value = p.id;
+      op.textContent = p.rotulo;
+      return op;
+    }));
+    cx.personalidade.value = e.personalidades.some((p) => p.id === e.personalidade)
+      ? e.personalidade : "mordomo";
     painel.voz = montarVozes(cx.vozes, "cfg-voz", e.voz, (id) => {
       painel.voz = id;
       if (painel.fonte !== "google") definirFonte("google");
@@ -2872,7 +2922,7 @@
     painel.sujo = true;
     painel.avisouSujo = false;
   }
-  for (const no of [cx.nome, cx.fone, cx.idioma, cx.barulho, cx.chave, cx.elChave, cx.elVozId]) {
+  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.barulho, cx.eco, cx.chave, cx.elChave, cx.elVozId]) {
     no.addEventListener("input", marcarSujo);
     no.addEventListener("change", marcarSujo);
   }
@@ -3167,16 +3217,20 @@
     const prefs = {
       nome: limparNome(cx.nome.value), voz: painel.voz, fone: cx.fone.checked,
       idioma: cx.idioma.value || cfgEstado.idioma, ambiente_barulhento: cx.barulho.checked,
+      personalidade: cx.personalidade.value || cfgEstado.personalidade,
+      anti_eco: cx.eco.checked,
     };
     const novaFonte = eleven.salvar ? cfgEstado.fonte_voz : (painel.fonte || cfgEstado.fonte_voz);
     if (novaFonte !== cfgEstado.fonte_voz) prefs.fonte_voz = novaFonte;
     if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone
       || prefs.idioma !== cfgEstado.idioma || prefs.ambiente_barulhento !== cfgEstado.ambiente_barulhento
+      || prefs.personalidade !== cfgEstado.personalidade || prefs.anti_eco !== cfgEstado.anti_eco
       || "fonte_voz" in prefs) {
       r = await api("salvar_preferencias", prefs);
       if (!deuCerto(r)) { falhar("geral", mensagemDe(r, "Não consegui salvar as preferências.")); return; }
       avisoExtra = [avisoExtra, mensagemDe(r, "")].filter(Boolean).join(" ");
       Object.assign(cfgEstado, prefs);
+      sincronizarRosto(cfgEstado.personalidade);
       cfgEstado.elevenlabs.ativo = cfgEstado.fonte_voz === "elevenlabs" && cfgEstado.elevenlabs.configurado;
       mudou = true;
     }
@@ -3452,6 +3506,7 @@
   // Abre direto no visual salvo (ou no PADRAO, a Galaxia Neural); a tela de escolha so abre
   // pelo botao "Trocar visual". CONFIG.primeiraVez fica so como informacao.
   aplicarVisual(obterDef(CONFIG.visual || PADRAO));
+  sincronizarRosto(cfgEstado.personalidade);
   window.jarvis.setState("idle");
   // Sem chave em nenhuma fonte: assistente da primeira vez por cima da cena.
   if (CONFIG.precisaConfigurar) abrirAssistente();

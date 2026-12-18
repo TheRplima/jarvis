@@ -217,6 +217,11 @@ class Settings:
     idioma: str = "pt-BR"
     # Ambiente barulhento (TV, gente conversando): microfone menos sensivel + portao de ruido.
     ambiente_barulhento: bool = False
+    # Anti-eco forte: caixa de som perto do microfone (ele se ouvia). Surdo enquanto fala
+    # (mesmo marcado "fone") e por mais tempo depois; comeco da fala menos sensivel.
+    anti_eco: bool = False
+    # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
+    personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
     # Voz opcional do ElevenLabs: com chave + voz preenchidas, o Jarvis fala com ela.
     elevenlabs_api_key: str = field(default="", repr=False)
@@ -274,7 +279,7 @@ class Settings:
         Raises:
             ConfigError: sem GEMINI_API_KEY (ou texto de exemplo) e ``exigir_chave`` True.
         """
-        from jarvis import idiomas, vozes
+        from jarvis import idiomas, personalidades, vozes
         from jarvis.ui import preferencias
 
         fontes = _fontes(env_file, env_usuario)
@@ -299,6 +304,17 @@ class Settings:
             if idiomas.idioma_valido(idioma_env)
             else prefs.get(preferencias.CHAVE_IDIOMA)
         )
+        perso_env = fontes.valor("JARVIS_PERSONALIDADE")
+        personalidade = personalidades.normalizar(
+            perso_env
+            if personalidades.personalidade_valida(perso_env)
+            else prefs.get(preferencias.CHAVE_PERSONALIDADE)
+        )
+        eco_env = fontes.valor("JARVIS_ANTI_ECO")
+        if eco_env:
+            anti_eco = eco_env.lower() in _YES
+        else:
+            anti_eco = prefs.get(preferencias.CHAVE_ANTI_ECO) is True
         barulho_env = fontes.valor("JARVIS_AMBIENTE_BARULHENTO")
         if barulho_env:
             barulho = barulho_env.lower() in _YES
@@ -319,6 +335,8 @@ class Settings:
             user_name=nome,
             idioma=idioma,
             ambiente_barulhento=barulho,
+            anti_eco=anti_eco,
+            personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),
             elevenlabs_model=fontes.valor("ELEVENLABS_MODEL", cls.elevenlabs_model),

@@ -97,6 +97,21 @@ class AudioIO:
                 raise RuntimeError("alto-falante nao foi aberto")
             self._speaker.write(data)
 
+    def latencia_saida(self) -> float:
+        """Segundos que a placa de som ainda segura depois de ``write_speaker`` voltar.
+
+        O som que ja saiu da fila continua tocando por esse tempo (mais em Bluetooth). E a
+        parte da fala que o microfone poderia captar depois de "liberado". 0 se nao souber.
+        """
+        try:
+            with self._speaker_lock:
+                if self._speaker is None:
+                    return 0.0
+                valor = float(self._speaker.get_output_latency())
+        except Exception:  # noqa: BLE001 - sem a informacao, so a folga fixa vale
+            return 0.0
+        return valor if 0.0 <= valor <= 2.0 else 0.0
+
     def close_speaker(self) -> None:
         """Fecha a saida de audio, se aberta (espera a escrita atual no maximo ``CLOSE_WAIT_S``)."""
         if not self._speaker_lock.acquire(timeout=CLOSE_WAIT_S):

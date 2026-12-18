@@ -55,6 +55,10 @@ MSG_ACOES_DEMAIS = (
 )
 TERMINAL_MAX_CHARS = 300  # o terminal mostra so o comeco da acao (read_file traz 20 mil)
 ECHO_GAP_S = 0.2  # folga apos a fala para o eco morrer antes de reabrir o microfone
+# Depois da fala, o microfone continua surdo pelo que a placa ainda segura (latencia de saida)
+# mais esta folga. No "anti-eco forte" (caixa perto do microfone) a folga e maior.
+CAUDA_ECO_S = 0.15
+CAUDA_ECO_FORTE_S = 0.8
 PLAYBACK_SLICE_BYTES = 2_048  # ~42 ms de audio a 24 kHz: o orb pulsa no ritmo da fala
 # Falta de audio no meio da fala: espera um pouquinho e, se nada chegar, toca silencio limpo
 # em fatias curtas (a placa nunca fica sem dados). Quando o audio volta, entra com fade-in e
@@ -163,6 +167,7 @@ class LiveAssistant:
             ),
         )
         self.speaking = False  # enquanto ele fala, o microfone nao envia (evita eco)
+        self._surdo_ate = 0.0  # relogio: microfone surdo ate aqui depois da fala (cauda do eco)
         self.failures = 0  # quedas seguidas da conexao
         self._conectou_em: float | None = None  # relogio da ultima conexao (sessao estavel?)
         self._tool_tasks: set[asyncio.Task[None]] = set()  # acoes rodando em segundo plano
@@ -215,6 +220,7 @@ class LiveAssistant:
             self.registry.app_names,
             self.settings.user_name,
             self.settings.idioma,
+            self.settings.personalidade,
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)
@@ -239,7 +245,7 @@ class LiveAssistant:
                 automatic_activity_detection=types.AutomaticActivityDetection(
                     start_of_speech_sensitivity=(
                         types.StartSensitivity.START_SENSITIVITY_LOW
-                        if self.settings.ambiente_barulhento
+                        if self.settings.ambiente_barulhento or self.settings.anti_eco
                         else None
                     ),
                     end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
@@ -542,7 +548,7 @@ class LiveAssistant:
                     pedacos = [bytes(len(data))]
                     if portao is not None:
                         portao.reiniciar()
-                elif self.settings.headphones or not self.speaking:
+                elif self._ouvindo_agora():
                     nivel = pcm_level(data)
                     self._notify_optional("on_level", nivel * MIC_LEVEL_FACTOR)
                     if portao is not None:
@@ -679,6 +685,7 @@ class LiveAssistant:
                 # Fim da fala (ou interrupcao: a proxima resposta comeca com pre-buffer novo).
                 self.speaking = False
                 self._sobra = b""
+                self._surdo_ate = self._clock() + self._cauda_eco()
                 logger.info("terminou de falar: microfone liberado")
                 self._notify_optional("on_level", 0.0)
                 self._notify_optional("on_state", "listening")
@@ -687,6 +694,23 @@ class LiveAssistant:
                 self.audio.close_speaker()
             except Exception:  # noqa: BLE001 - fechar nunca esconde o erro de verdade
                 logger.debug("falha ao fechar o alto-falante", exc_info=True)
+
+    def _cauda_eco(self) -> float:
+        """Segundos de microfone surdo depois da fala: o som que a placa ainda toca + folga."""
+        latencia = 0.0
+        if self.audio is not None:
+            try:
+                latencia = float(self.audio.latencia_saida())
+            except Exception:  # noqa: BLE001 - audio falso nos testes ou placa sem a info
+                latencia = 0.0
+        folga = CAUDA_ECO_FORTE_S if self.settings.anti_eco else CAUDA_ECO_S
+        return min(2.0, max(0.0, latencia)) + folga
+
+    def _ouvindo_agora(self) -> bool:
+        """True quando o microfone pode mandar a voz (False = manda silencio contra o eco)."""
+        if self.settings.headphones and not self.settings.anti_eco:
+            return True  # de fone: da para interromper falando por cima
+        return not self.speaking and self._clock() >= self._surdo_ate
 
     async def _tocar_partes(self, partes: list[bytes], suave: bool = False) -> None:
         """Toca os pedacos na ordem; ``suave`` aplica fade-in no primeiro (volta de falta).

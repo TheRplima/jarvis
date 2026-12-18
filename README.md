@@ -255,7 +255,7 @@ O botão de **engrenagem**, no canto superior direito, abre as configurações e
 
 | Aba | O que tem |
 |---|---|
-| **Geral** | Como ele te chama, **em que idioma conversamos** (Português do Brasil, que é o padrão, Português de Portugal, Espanhol ou Inglês: ele fica preso no idioma escolhido e não tenta adivinhar outro), **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, a caixinha **"Ambiente barulhento"** (TV, gente conversando: ele só escuta a voz que se destaca do barulho), os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
+| **Geral** | Como ele te chama, **em que idioma conversamos** (Português do Brasil, que é o padrão, Português de Portugal, Espanhol ou Inglês: ele fica preso no idioma escolhido e não tenta adivinhar outro), **qual é o meu jeito de falar** (veja [Personalidades](#personalidades)), **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, a caixinha **"Ambiente barulhento"** (TV, gente conversando: ele só escuta a voz que se destaca do barulho), a caixinha **"Anti-eco forte"** (se ele se ouve pela caixa de som), os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
 | **Permissões** | O que o Jarvis pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
 | **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
 | **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
@@ -264,6 +264,32 @@ O botão de **engrenagem**, no canto superior direito, abre as configurações e
 Clique em **Salvar e aplicar**: o Jarvis reinicia a voz com as escolhas novas, sem fechar a janela.
 
 Se a chave do Google parar de funcionar, aparece um aviso com o botão **Atualizar chave**.
+
+## Personalidades
+
+Na engrenagem, aba **Geral**, em **"Qual é o meu jeito de falar?"**, você escolhe como o Jarvis
+conversa. Muda **só o jeito de falar**: o que ele sabe fazer, as permissões e a segurança
+continuam iguais. As personalidades valem com o idioma em **Português (Brasil)**.
+
+| Personalidade | Como ele fala |
+|---|---|
+| **Mordomo Jarvis** (padrão) | "Pois não, senhor. Calculadora aberta." |
+| **Mineiro** | "Uai, abri a calculadora procê, sô. Trem bão!" |
+| **Nordestino** | "Oxe, abri já, visse? Arretado!" |
+| **Carioca** | "Caraca, mermão, já abri aqui, tá ligado?" |
+| **Gaúcho** | "Bah, tchê, tá aberto! Trilegal." |
+| **Brasileiro raiz** | "Fechou, mano! Já abri aí. Tmj!" |
+| **Oxente IA** (a oficial do Brasil) | Mistura todos os sotaques e os jargões mais brabos: "Oxe, uai, bah, mano! Abri procê, tá ligado? Tmj!" |
+
+Cada personalidade (fora o mordomo) já vem com o **seu rosto**: um rosto verde e amarelo que
+mexe a boca com a voz, pisca e muda de expressão (ouvindo, pensando, falando), com acessórios
+próprios: chapéu de palha e cafezinho (mineiro), chapéu de couro (nordestino), óculos escuros e
+sol (carioca), lenço e chimarrão (gaúcho), boné aba reta (raiz) e, na Oxente IA, um rodízio de
+chapéus com faixa verde e amarela. Nessas personalidades o rosto é fixo e o botão "Trocar visual"
+some; no Mordomo Jarvis, os visuais de sempre continuam.
+
+Dica: com a **voz do Google** fica ainda mais engraçado. O sotaque é de carinho: sem palavrão e
+sem piada com o jeito de falar de ninguém.
 
 ## Permissões
 
@@ -500,6 +526,8 @@ prender as escolhas da janela. Tire o `#` só das linhas que quiser forçar.
 | `JARVIS_VOZ` | Voz do Google (`Charon`, `Puck`, `Kore`, `Fenrir`, `Aoede`, `Leda`, `Orus`, `Zephyr`) | escolha da janela, senão `Charon` |
 | `JARVIS_FONE` | `sim` se você usa fone: dá para interromper ele no meio da fala | escolha da janela, senão `nao` |
 | `JARVIS_IDIOMA` | Idioma da conversa: `pt-BR`, `pt-PT`, `es-ES` ou `en-US` (ele fica travado nele) | escolha da janela, senão `pt-BR` |
+| `JARVIS_PERSONALIDADE` | Jeito de falar: `mordomo`, `mineiro`, `nordestino`, `carioca`, `gaucho`, `raiz` ou `oxente` | escolha da janela, senão `mordomo` |
+| `JARVIS_ANTI_ECO` | `sim` se ele se ouve pela caixa de som: fica surdo enquanto fala e um pouco depois | escolha da janela, senão `nao` |
 | `JARVIS_AMBIENTE_BARULHENTO` | `sim` em lugar com TV ou conversa: ele só escuta a voz que se destaca do barulho | escolha da janela, senão `nao` |
 | `JARVIS_VISUAL` | Força um visual da janela (veja [Visuais](#visuais)). Vazio = usa o que você escolheu | vazio |
 | `JARVIS_SILENCIO_MS` | Silêncio (ms) que encerra a sua fala, de 200 a 2000. Menor = responde mais rápido | `500` |
@@ -705,6 +733,7 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 | Ele diz "Essa ação está desligada nas permissões" | É de propósito: tudo começa desligado. Abra a engrenagem > **Permissões** e ligue o que quiser. |
 | Ele diz "Acesso a outros discos está desligado" | O arquivo está fora da sua pasta de usuário (ex.: disco `D:`). Ligue **Outros discos** na aba Permissões. |
 | Ele respondeu em outro idioma (espanhol, inglês) | Confira na engrenagem, aba **Geral**, se o idioma está em **Português (Brasil)**. Ele fica preso no idioma escolhido. |
+| Ele se ouve pela caixa de som e responde a si mesmo | Ligue **Anti-eco forte** na engrenagem, aba **Geral**: ele fica surdo enquanto fala e um pouquinho depois (espere ele terminar para falar). Ajuda também afastar a caixa do microfone ou baixar o volume. O melhor de tudo é usar **fone de ouvido**. |
 | Ele responde ao barulho do ambiente (TV, conversa) ou não para de falar | Ligue **Ambiente barulhento** na engrenagem, aba **Geral**. Se **"Estou usando fone de ouvido"** estiver marcado mas o som sai pela caixa, desmarque: com a caixa de som ele ouve a própria voz e continua falando. |
 | A voz dele está robótica, metálica ou com som de telefone | Clique em **Testar som** na engrenagem. Se a frase gravada também sair estranha, o problema é o fone ou o driver: com fone **Bluetooth**, use o microfone do computador e deixe o fone só como saída (quando o microfone do fone é usado, o Windows passa para o modo "viva-voz" e todo o som fica com cara de telefone). Se só a voz ao vivo engasgar, é a internet: tente `JARVIS_PREBUFFER_MS=300`. |
 | O lembrete tocou, mas a notificação não apareceu | Confira se as notificações do Windows estão ligadas (Configurações > Sistema > Notificações) e se o modo "Não perturbe" está desligado. |

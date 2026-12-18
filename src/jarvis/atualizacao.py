@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from jarvis import __version__
+from jarvis.rede import contexto_ssl
 from jarvis.ui import preferencias
 
 logger = logging.getLogger(__name__)
@@ -178,6 +179,7 @@ def buscar(
                 transport=transport if transport is not None else _transporte_padrao(),
                 follow_redirects=False,
                 headers=cabecalhos,
+                verify=contexto_ssl(),
             ) as cliente,
             cliente.stream("GET", URL_API) as resposta,
         ):

@@ -13,6 +13,8 @@ from collections.abc import AsyncIterator
 
 import httpx
 
+from jarvis.rede import contexto_ssl
+
 logger = logging.getLogger(__name__)
 
 API_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
@@ -92,6 +94,7 @@ class ElevenLabsVoice:
             timeout=TIMEOUT,
             headers={"xi-api-key": api_key, "accept": "audio/pcm"},
             transport=transport,  # None = rede de verdade; os testes passam um transporte falso
+            verify=contexto_ssl(),  # certificados do Windows (antivirus/rede de empresa)
         )
 
     async def stream(self, text: str) -> AsyncIterator[bytes]:

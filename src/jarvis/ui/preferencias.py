@@ -1,7 +1,7 @@
 """Preferencias do Jarvis guardadas fora da pasta do projeto (nada secreto fica aqui).
 
 Chaves: ``visual``, ``voz``, ``nome``, ``fone`` (bool), ``idioma`` (veja ``jarvis.idiomas``),
-``ambiente_barulhento`` (bool), ``configurado`` (bool),
+``ambiente_barulhento`` (bool), ``anti_eco`` (bool), ``personalidade``, ``configurado`` (bool),
 ``elevenlabs_voz_nome``, ``fonte_voz`` e ``permissoes`` (veja ``jarvis.tools.permissoes``).
 As chaves de API ficam no ``.env`` da mesma pasta (veja ``jarvis.armazenamento``).
 
@@ -52,6 +52,8 @@ CHAVE_NOME = "nome"
 CHAVE_FONE = "fone"
 CHAVE_IDIOMA = "idioma"
 CHAVE_BARULHO = "ambiente_barulhento"
+CHAVE_PERSONALIDADE = "personalidade"
+CHAVE_ANTI_ECO = "anti_eco"
 CHAVE_CONFIGURADO = "configurado"
 CHAVE_ELEVENLABS_VOZ_NOME = "elevenlabs_voz_nome"
 CHAVE_FONTE_VOZ = "fonte_voz"

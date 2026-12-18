@@ -6,6 +6,36 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
+## [1.0.2] - 2026-12-18
+
+### Adicionado
+
+- **Personalidades** na engrenagem (aba Geral, "Qual é o meu jeito de falar?"): Mordomo Jarvis
+  (padrão), Mineiro, Nordestino, Carioca, Gaúcho, Brasileiro raiz e **Oxente IA**, a oficial do
+  Brasil, que mistura todos os sotaques e os jargões mais brabos (`JARVIS_PERSONALIDADE`). Muda
+  só o jeito de falar; permissões e segurança continuam iguais. Vale em Português (Brasil).
+- **Rostos das personalidades:** cada uma (fora o mordomo) tem um rosto animado verde e amarelo
+  que mexe a boca com o volume real da voz, pisca e muda de expressão, com acessórios próprios
+  (`ui/visuais/rostos.js`). Nessas personalidades o rosto é fixo e "Trocar visual" fica escondido;
+  ao voltar para o Mordomo Jarvis, volta o visual escolhido.
+- **Anti-eco forte** na engrenagem (aba Geral, Som): para quem usa caixa de som perto do
+  microfone e via o Jarvis responder à própria voz. Ele fica surdo enquanto fala (mesmo com
+  "fone" marcado) e por mais um tempinho depois, e o começo da fala fica menos sensível
+  (`JARVIS_ANTI_ECO`).
+
+### Mudado
+
+- **Menos eco para todo mundo:** depois de falar, o microfone continua surdo pelo tempo que a
+  placa de som ainda está tocando (latência de saída, maior em Bluetooth) mais uma folga, em vez
+  de reabrir na hora. Antes ele podia captar o finalzinho da própria fala.
+
+### Corrigido
+
+- **Voz da ElevenLabs com antivírus:** antivírus com verificação de HTTPS (e redes de empresa)
+  colocam um certificado próprio na conexão; o Jarvis recusava ("self-signed certificate in
+  certificate chain") e caía para a voz do Google. Agora as conexões HTTPS usam os certificados
+  do próprio Windows (biblioteca `truststore`), como o navegador. A verificação continua ligada.
+
 ## [1.0.1] - 2026-12-17
 
 ### Corrigido
