@@ -25,6 +25,15 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   aberta, então o contexto não se perde. Instale com `python -m pip install -e .[ativacao]`.
   Modelo próprio: `JARVIS_MODELO_ATIVACAO` com o caminho de um `.onnx`.
 
+### Corrigido
+
+- **Quedas a cada 10 minutos e em espera**: o Google encerra cada conexão Live por volta de
+  10 min (avisa com GoAway) e fecha por inatividade depois de ~2 min sem nada do cliente. O
+  Jarvis tratava as duas como queda de internet e falava o aviso de reconexão. Agora ele guarda
+  o handle de retomada da sessão, troca de conexão em silêncio no primeiro momento quieto depois
+  do GoAway (a conversa continua de onde parou) e, em espera com a palavra de ativação, manda
+  100 ms de silêncio a cada 30 s para a sessão não fechar.
+
 ### Segurança
 
 - **Barreira contra prompt injection indireto no código** (`tools/conteudo_externo.py`): depois

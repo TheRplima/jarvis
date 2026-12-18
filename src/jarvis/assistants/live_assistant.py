@@ -100,6 +100,17 @@ PEDIDO_TELA_BOTAO = (
 )
 MSG_TELA_SEM_CONEXAO = "O Jarvis ainda está conectando. Espere um instante e clique de novo."
 MSG_TELA_FALHA_ENVIO = "Não consegui mandar a imagem da tela. Tente de novo daqui a pouco."
+# Renovacao da sessao: o Google encerra cada conexao Live por volta de 10 min (manda GoAway
+# antes) e fecha por inatividade depois de ~2 min sem nada do cliente. Nos dois casos o Jarvis
+# reconecta EM SILENCIO com o handle de retomada (a conversa continua de onde parou).
+RENOVAR_FOLGA_S = 3.0  # depois do GoAway, renova no primeiro momento quieto, ate o prazo - folga
+RENOVAR_PADRAO_S = 20.0  # prazo quando o GoAway nao diz quanto tempo resta
+RENOVAR_MIN_SESSAO_S = 5.0  # renovacao logo depois de conectar conta como queda normal
+# Em espera (palavra de ativacao), um pedacinho de silencio de tempos em tempos mantem a
+# sessao viva (o Google fecha por inatividade em ~2 min).
+MANTER_VIVA_S = 30.0
+MANTER_VIVA_BYTES = 3_200  # 100 ms de silencio a 16 kHz
+_TEXTOS_RENOVACAO = ("goaway", "go away", "client inactivity")
 RECONNECT_NOTICE = (
     "(Aviso do sistema: a conexão caiu e voltou. Diga ao senhor em uma frase curta que "
     "teve um problema de conexão, mas já está de volta.)"
@@ -126,6 +137,42 @@ def _recusou_dica_idioma(error: BaseException) -> bool:
         if atual.__cause__ is not None:
             pendentes.append(atual.__cause__)
     return False
+
+
+class SessaoRenovada(Exception):  # noqa: N818 - nao e erro: e a troca planejada de conexao
+    """A sessao chegou ao fim planejado (GoAway): reconectar em silencio com retomada."""
+
+
+def _so_renovacao(error: BaseException) -> bool:
+    """True se a queda e so a renovacao da sessao (GoAway, inatividade), nao um problema."""
+    pendentes: list[BaseException] = [error]
+    while pendentes:
+        atual = pendentes.pop()
+        if isinstance(atual, SessaoRenovada):
+            return True
+        filhos = getattr(atual, "exceptions", None)
+        if isinstance(filhos, (list, tuple)):
+            pendentes.extend(filhos)
+            continue
+        texto = str(atual).lower()
+        if "1008" in texto and any(t in texto for t in _TEXTOS_RENOVACAO):
+            return True
+    return False
+
+
+def _segundos(tempo: object, padrao: float) -> float:
+    """Converte o ``time_left`` do GoAway ("12s", "1.5s", timedelta) em segundos."""
+    total = getattr(tempo, "total_seconds", None)
+    if callable(total):
+        return float(total())
+    if isinstance(tempo, str):
+        try:
+            return float(tempo.strip().rstrip("s"))
+        except ValueError:
+            return padrao
+    if isinstance(tempo, (int, float)):
+        return float(tempo)
+    return padrao
 
 
 async def _enviar_texto(session: Any, texto: str) -> None:
@@ -200,6 +247,11 @@ class LiveAssistant:
         self._detector: Any = None
         self._detector_falhou = False
         self._ativacao: PortaoAtivacao | None = None
+        self._ativacao_acordada = False  # janela aberta quando a sessao anterior terminou
+        # Retomada de sessao: handle mais recente dado pelo Google e o pedido de renovacao.
+        self._handle_retomada: str | None = None
+        self._renovar_ate: float | None = None
+        self._ultimo_envio = 0.0
 
     # -------------------------------------------------------------- configuracao
     def _build_elevenlabs(self) -> ElevenLabsVoice | None:
@@ -292,6 +344,8 @@ class LiveAssistant:
                 try:
                     await self._session()
                 except Exception as error:  # noqa: BLE001 - inclui ExceptionGroup do TaskGroup
+                    if self._renovacao_silenciosa(error):
+                        continue
                     if self._dica_idioma and _recusou_dica_idioma(error):
                         # O idioma continua travado pela instrucao de sistema; so a dica sai.
                         logger.warning("o modelo recusou a dica de idioma; reconecto sem ela")
@@ -314,6 +368,24 @@ class LiveAssistant:
             except Exception:  # noqa: BLE001 - fechar nunca quebra o encerramento
                 logger.exception("falha ao fechar o audio")
             await self.voice.close()
+
+    def _renovacao_silenciosa(self, error: BaseException) -> bool:
+        """GoAway ou inatividade numa sessao que ja estava firme: reconecta sem avisar."""
+        if not _so_renovacao(error):
+            return False
+        conectou = self._conectou_em
+        if conectou is None or self._clock() - conectou < RENOVAR_MIN_SESSAO_S:
+            return False  # caiu logo depois de conectar: trata como queda normal
+        self._conectou_em = None
+        self.failures = 0
+        self._reply_deadline = None
+        self._reset_playback()
+        self.voice.on_interrupted()
+        logger.info(
+            "sessao renovada em silencio (%s)",
+            "com retomada" if self._handle_retomada else "sem retomada",
+        )
+        return True
 
     async def _handle_disconnect(self, error: BaseException) -> None:
         """Registra a queda, avisa (texto e, se for internet, o aviso gravado) e espera o backoff.
@@ -409,10 +481,13 @@ class LiveAssistant:
     async def _session(self) -> None:
         """Uma sessao Live: conecta (com tempo maximo), avisa se voltou de queda e roda tudo."""
         self._reply_deadline, self._turn_answered = None, False
+        self._renovar_ate = None
         async with contextlib.AsyncExitStack() as stack:
             session = await asyncio.wait_for(
                 stack.enter_async_context(
-                    self.client.aio.live.connect(model=self.settings.live_model, config=self.config)
+                    self.client.aio.live.connect(
+                        model=self.settings.live_model, config=self._config_da_sessao()
+                    )
                 ),
                 timeout=CONNECT_TIMEOUT_S,
             )
@@ -438,6 +513,14 @@ class LiveAssistant:
                 for task in list(self._tool_tasks):  # acoes da sessao que caiu
                     task.cancel()
 
+    def _config_da_sessao(self) -> types.LiveConnectConfig:
+        """Configuracao desta conexao: a base + o handle de retomada (conversa continua)."""
+        return self.config.model_copy(
+            update={
+                "session_resumption": types.SessionResumptionConfig(handle=self._handle_retomada)
+            }
+        )
+
     def _marcar_conectado(self) -> None:
         """Conectou. O contador de quedas so zera quando a sessao se firma (veja a queda)."""
         self._conectou_em = self._clock()
@@ -451,6 +534,25 @@ class LiveAssistant:
             tasks.create_task(self.voice.run())
             tasks.create_task(self._watch_reply())
             tasks.create_task(self._anunciar_lembretes(session))
+            tasks.create_task(self._renovar_quando_puder())
+
+    def _pedir_renovacao(self, tempo_restante: object) -> None:
+        """GoAway chegou: marca o prazo para trocar de conexao num momento quieto."""
+        restante = _segundos(tempo_restante, RENOVAR_PADRAO_S)
+        prazo = self._clock() + max(0.0, restante - RENOVAR_FOLGA_S)
+        if self._renovar_ate is None or prazo < self._renovar_ate:
+            self._renovar_ate = prazo
+        logger.info("o Google vai encerrar a sessao em %.0f s: renovo em silencio", restante)
+
+    async def _renovar_quando_puder(self) -> None:
+        """Troca de conexao (SessaoRenovada) quando ninguem esta falando ou o prazo acaba."""
+        while True:
+            await asyncio.sleep(WATCHDOG_STEP_S)
+            prazo = self._renovar_ate
+            if prazo is None:
+                continue
+            if not self._ocupado_na_conversa() or self._clock() >= prazo:
+                raise SessaoRenovada("fim planejado da sessao (GoAway)")
 
     # ------------------------------------------------------------------ lembretes
     def _inscrever_lembretes(self) -> Any:
@@ -561,7 +663,8 @@ class LiveAssistant:
                     if ativacao is not None:
                         if ativacao.acordado:
                             await self._ativacao_dormiu(session, ativacao, desligar=True)
-                        continue  # mudo + ativacao: nada vai ao Google, nem silencio
+                        await self._manter_viva(session)
+                        continue  # mudo + ativacao: so o silencio que mantem a sessao viva
                 elif self._ouvindo_agora():
                     nivel = pcm_level(data)
                     if ativacao is None or ativacao.acordado:
@@ -584,12 +687,29 @@ class LiveAssistant:
                     await session.send_realtime_input(
                         audio=types.Blob(data=pedaco, mime_type=MIC_MIME_TYPE)
                     )
+                if pedacos:
+                    self._ultimo_envio = self._clock()
+                elif ativacao is not None:
+                    await self._manter_viva(session)
         finally:
+            if ativacao is not None:
+                self._ativacao_acordada = ativacao.acordado
             self._ativacao = None
             try:
                 self.audio.close_mic()
             except Exception:  # noqa: BLE001 - fechar nunca esconde o erro de verdade
                 logger.debug("falha ao fechar o microfone", exc_info=True)
+
+    async def _manter_viva(self, session: Any) -> None:
+        """Em espera, manda 100 ms de silencio a cada ``MANTER_VIVA_S`` (sem isso o Google
+        fecha a sessao por inatividade em ~2 min)."""
+        agora = self._clock()
+        if agora - self._ultimo_envio < MANTER_VIVA_S:
+            return
+        self._ultimo_envio = agora
+        await session.send_realtime_input(
+            audio=types.Blob(data=bytes(MANTER_VIVA_BYTES), mime_type=MIC_MIME_TYPE)
+        )
 
     def _ocupado_na_conversa(self) -> bool:
         """True com conversa em andamento: ele falando, resposta pendente ou acao rodando."""
@@ -633,8 +753,12 @@ class LiveAssistant:
             ocupado=self._ocupado_na_conversa,
             relogio=self._clock,
         )
-        ativacao.dormir()
-        self._notify_optional("on_state", "idle")
+        self._ultimo_envio = self._clock()
+        if self._ativacao_acordada:  # renovou no meio da conversa: a janela continua aberta
+            ativacao.acordar()
+        else:
+            ativacao.dormir()
+            self._notify_optional("on_state", "idle")
         return ativacao
 
     async def _ativacao_dormiu(
@@ -679,6 +803,12 @@ class LiveAssistant:
                             self._ativacao.atividade()  # conversa segue: janela fica aberta
                         if not self._turn_answered:
                             self._arm_reply_deadline()  # o senhor falou: conta o tempo
+                atualizacao = getattr(message, "session_resumption_update", None)
+                if atualizacao is not None and atualizacao.resumable and atualizacao.new_handle:
+                    self._handle_retomada = atualizacao.new_handle
+                aviso_fim = getattr(message, "go_away", None)
+                if aviso_fim is not None:
+                    self._pedir_renovacao(aviso_fim.time_left)
                 if self._from_model(message):
                     self._model_replied()
                 if message.data:
