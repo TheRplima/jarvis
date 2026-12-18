@@ -90,6 +90,7 @@ def _api(**kwargs: Any) -> ApiJs:
     kwargs.setdefault("fabrica_gemini", _Gemini)
     kwargs.setdefault("abrir_url", lambda url: True)
     kwargs.setdefault("abrir_pasta", lambda pasta: True)
+    kwargs.setdefault("tocar", lambda pcm: None)  # nunca toca no alto-falante de verdade
     return ApiJs(**kwargs)
 
 
