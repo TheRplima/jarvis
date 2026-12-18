@@ -19,6 +19,7 @@ from jarvis.errors import safe_tool
 from jarvis.logging_setup import registrar_segredos
 from jarvis.tools import permissoes
 from jarvis.tools.app_tools import AppTools
+from jarvis.tools.casa_tools import CasaTools
 from jarvis.tools.conteudo_externo import GuardaConteudoExterno
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.lembrete_tools import LembreteTools
@@ -160,6 +161,7 @@ class ToolRegistry:
             SpotifyTools(),
             TelaTools(),
             NexusTools(),
+            CasaTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

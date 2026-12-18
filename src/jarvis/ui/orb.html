@@ -2342,8 +2342,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "nexus"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "nexus", "casa"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2367,6 +2367,7 @@
       { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música (e o Spotify, se você conectar)." },
       { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
       { id: "nexus", rotulo: "Consultar o Nexus", descricao: "Lê o resumo de treino, alimentação e sono do Nexus (só leitura). As respostas vão para a IA do Google." },
+      { id: "casa", rotulo: "Controlar a casa", descricao: "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. Fechadura, alarme e portão nunca." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",

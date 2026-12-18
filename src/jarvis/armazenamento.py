@@ -40,6 +40,8 @@ SPOTIFY_CLIENT_ID = "SPOTIFY_CLIENT_ID"
 SPOTIFY_REFRESH_TOKEN = "SPOTIFY_REFRESH_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
 # Nexus (opcional): token da projecao de saude (rota so leitura do OpenClaw).
 NEXUS_HEALTH_TOKEN = "NEXUS_HEALTH_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
+# Home Assistant (opcional): token de longa duracao para a ferramenta da casa.
+HA_TOKEN = "HA_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
 CHAVES_PERMITIDAS: frozenset[str] = frozenset(
     {
         GEMINI_API_KEY,
@@ -49,12 +51,13 @@ CHAVES_PERMITIDAS: frozenset[str] = frozenset(
         SPOTIFY_CLIENT_ID,
         SPOTIFY_REFRESH_TOKEN,
         NEXUS_HEALTH_TOKEN,
+        HA_TOKEN,
     }
 )
 
 # Variaveis que sao segredo de verdade: cifradas no disco (o resto e so configuracao).
 SEGREDOS_CIFRADOS: frozenset[str] = frozenset(
-    {GEMINI_API_KEY, ELEVENLABS_API_KEY, SPOTIFY_REFRESH_TOKEN, NEXUS_HEALTH_TOKEN}
+    {GEMINI_API_KEY, ELEVENLABS_API_KEY, SPOTIFY_REFRESH_TOKEN, NEXUS_HEALTH_TOKEN, HA_TOKEN}
 )
 _VALOR_SEGURO = re.compile(r"[A-Za-z0-9_.:\-]{1,256}")
 _LINHA_VARIAVEL = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")

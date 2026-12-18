@@ -17,6 +17,13 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   grava nada no Nexus e não manda nada pelo WhatsApp. Token recusado não é tentado de novo (para
   não bloquear o Home Assistant pelo limite de tentativas). O resultado conta como conteúdo
   externo na barreira de segurança.
+- **Casa (Home Assistant)**: nova ferramenta `casa_controlar` e permissão **Controlar a casa**
+  (desligada por padrão). Liga, desliga e diz o estado só dos aparelhos listados em
+  `%APPDATA%\Jarvis\casa.json` (luz, tomada, ventilador, ar, TV). Fechadura, alarme, portão e
+  persiana ficam de fora. Só endereços da rede de casa ou da Tailscale; token `HA_TOKEN` cifrado
+  com o DPAPI; token recusado não é tentado de novo. Depois de ler site, arquivo ou tela, ligar e
+  desligar ficam bloqueados até o senhor falar de novo. Configurar: `python -m jarvis.casa
+  configurar`.
 - **Palavra de ativação** (opção na engrenagem, desligada por padrão): com ela ligada, o
   microfone fica aberto, mas o áudio só sai do PC depois que um detector local (openWakeWord,
   modelo `hey_jarvis`) ouve "Hey Jarvis". O pedido dito logo depois da palavra vai junto. A

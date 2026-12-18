@@ -53,6 +53,7 @@ EXPECTED_NAMES = [
     # tela
     "look_at_screen",
     "nexus_consultar",
+    "casa_controlar",
 ]
 
 
