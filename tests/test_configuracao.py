@@ -18,7 +18,7 @@ from typing import Any
 import httpx
 import pytest
 
-from jarvis import armazenamento, config, verificacao, vozes
+from jarvis import armazenamento, cofre, config, verificacao, vozes
 from jarvis.config import Settings
 from jarvis.controlador import MSG_CHAVE_PAROU, Controlador
 from jarvis.errors import ChaveInvalidaError, ConfigError
@@ -42,6 +42,9 @@ def pastas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     projeto.mkdir()
     monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: usuario / "preferencias.json")
     monkeypatch.setattr(config, "raiz_projeto", lambda: projeto)
+    # Estes testes conferem o formato do .env em texto puro; a cifra DPAPI tem os seus em
+    # test_cofre.py. Sem isto, no Windows as chaves sairiam cifradas e as assercoes falhariam.
+    monkeypatch.setattr(cofre, "IS_WINDOWS", False)
     return {"usuario": usuario, "projeto": projeto, "env": usuario / ".env"}
 
 
