@@ -223,6 +223,12 @@ class Settings:
     # Anti-eco forte: caixa de som perto do microfone (ele se ouvia). Surdo enquanto fala
     # (mesmo marcado "fone") e por mais tempo depois; comeco da fala menos sensivel.
     anti_eco: bool = False
+    # Palavra de ativacao: so manda audio ao Google depois de "Hey Jarvis" (veja
+    # jarvis.assistants.ativacao). Modelo: nome pronto do openWakeWord ou caminho de um .onnx.
+    palavra_ativacao: bool = False
+    modelo_ativacao: str = "hey_jarvis"
+    limiar_ativacao: float = 0.5
+    janela_conversa_s: float = 15.0
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
@@ -323,6 +329,11 @@ class Settings:
             barulho = barulho_env.lower() in _YES
         else:
             barulho = prefs.get(preferencias.CHAVE_BARULHO) is True
+        ativacao_env = fontes.valor("JARVIS_PALAVRA_ATIVACAO")
+        if ativacao_env:
+            ativacao = ativacao_env.lower() in _YES
+        else:
+            ativacao = prefs.get(preferencias.CHAVE_ATIVACAO) is True
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -339,6 +350,14 @@ class Settings:
             idioma=idioma,
             ambiente_barulhento=barulho,
             anti_eco=anti_eco,
+            palavra_ativacao=ativacao,
+            modelo_ativacao=fontes.valor("JARVIS_MODELO_ATIVACAO", cls.modelo_ativacao),
+            limiar_ativacao=fontes.decimal(
+                "JARVIS_LIMIAR_ATIVACAO", cls.limiar_ativacao, 0.1, 0.95
+            ),
+            janela_conversa_s=fontes.decimal(
+                "JARVIS_JANELA_CONVERSA_S", cls.janela_conversa_s, 5.0, 120.0
+            ),
             personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),

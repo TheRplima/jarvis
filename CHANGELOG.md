@@ -17,6 +17,13 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   grava nada no Nexus e não manda nada pelo WhatsApp. Token recusado não é tentado de novo (para
   não bloquear o Home Assistant pelo limite de tentativas). O resultado conta como conteúdo
   externo na barreira de segurança.
+- **Palavra de ativação** (opção na engrenagem, desligada por padrão): com ela ligada, o
+  microfone fica aberto, mas o áudio só sai do PC depois que um detector local (openWakeWord,
+  modelo `hey_jarvis`) ouve "Hey Jarvis". O pedido dito logo depois da palavra vai junto. A
+  conversa continua sem repetir a palavra; uns segundos depois da última fala
+  (`JARVIS_JANELA_CONVERSA_S`, padrão 15) ele volta a esperar. A sessão com o Google fica
+  aberta, então o contexto não se perde. Instale com `python -m pip install -e .[ativacao]`.
+  Modelo próprio: `JARVIS_MODELO_ATIVACAO` com o caminho de um `.onnx`.
 
 ### Segurança
 

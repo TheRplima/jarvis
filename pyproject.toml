@@ -39,6 +39,8 @@ Issues = "https://github.com/mateusmirandaia/jarvis/issues"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
+# Palavra de ativacao ("Hey Jarvis"): detector local, sem internet depois de baixar o modelo.
+ativacao = ["openwakeword>=0.6,<0.7"]
 
 [project.scripts]
 jarvis = "jarvis.__main__:main"

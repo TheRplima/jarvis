@@ -121,6 +121,7 @@ MSG_PERSONALIDADE = "Escolha uma das personalidades da lista."
 MSG_CORES = "Escolha uma das cores do painel da lista."
 MSG_SPOTIFY_OCUPADO = "Já tem um login do Spotify aberto no navegador. Termine aquele primeiro."
 MSG_ANTI_ECO = "Opção de anti-eco inválida."
+MSG_ATIVACAO = "Opção de palavra de ativação inválida."
 MSG_FONTE = "Escolha a voz do Google ou a voz do ElevenLabs."
 MSG_FONTE_SEM_EL = "Configure a voz do ElevenLabs na aba Voz personalizada antes de ligá-la."
 MSG_DADOS = "Dados inválidos."
@@ -233,6 +234,7 @@ def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> di
         "idiomas": idiomas.lista_para_janela(),
         "ambiente_barulhento": settings.ambiente_barulhento,
         "anti_eco": settings.anti_eco,
+        "palavra_ativacao": settings.palavra_ativacao,
         "personalidade": settings.personalidade,
         "personalidades": personalidades.lista_para_janela(),
         # cores dos paineis (so da janela; "auto" segue a cor do visual)
@@ -497,6 +499,10 @@ class ApiJs:
             if not isinstance(dados["anti_eco"], bool):
                 return {"ok": False, "mensagem": MSG_ANTI_ECO}
             alteracoes[preferencias.CHAVE_ANTI_ECO] = dados["anti_eco"]
+        if "palavra_ativacao" in dados:
+            if not isinstance(dados["palavra_ativacao"], bool):
+                return {"ok": False, "mensagem": MSG_ATIVACAO}
+            alteracoes[preferencias.CHAVE_ATIVACAO] = dados["palavra_ativacao"]
         if "personalidade" in dados:
             if not personalidades.personalidade_valida(dados["personalidade"]):
                 return {"ok": False, "mensagem": MSG_PERSONALIDADE}
@@ -533,6 +539,7 @@ class ApiJs:
             preferencias.CHAVE_IDIOMA: ("JARVIS_IDIOMA", settings.idioma),
             preferencias.CHAVE_PERSONALIDADE: ("JARVIS_PERSONALIDADE", settings.personalidade),
             preferencias.CHAVE_ANTI_ECO: ("JARVIS_ANTI_ECO", settings.anti_eco),
+            preferencias.CHAVE_ATIVACAO: ("JARVIS_PALAVRA_ATIVACAO", settings.palavra_ativacao),
             preferencias.CHAVE_BARULHO: (
                 "JARVIS_AMBIENTE_BARULHENTO",
                 settings.ambiente_barulhento,

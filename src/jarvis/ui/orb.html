@@ -973,6 +973,8 @@
         <p class="fraco pequeno">Sem fone, eu evito me ouvir pela caixa de som (fico surdo enquanto falo).</p>
         <label class="check"><input id="cfg-barulho" type="checkbox"> Ambiente barulhento <span class="fraco">(TV, gente conversando, ventilador)</span></label>
         <p class="fraco pequeno">Ligado, eu só escuto a voz que se destaca do barulho de fundo. Fale um pouco mais perto do microfone.</p>
+        <label class="check"><input id="cfg-ativacao" type="checkbox"> Palavra de ativação <span class="fraco">(“Hey Jarvis”)</span></label>
+        <p class="fraco pequeno">Ligado, eu só envio sua voz ao Google depois de ouvir “Hey Jarvis”. A conversa continua sem repetir a palavra e eu volto a esperar depois de uns segundos de silêncio.</p>
         <label class="check"><input id="cfg-eco" type="checkbox"> Anti-eco forte <span class="fraco">(eu me ouço pela caixa de som)</span></label>
         <p class="fraco pequeno">Ligado, eu fico surdo enquanto falo e um pouquinho depois, para não responder à minha própria voz. Espere eu terminar para falar.</p>
         <div class="linha-visual">
@@ -2421,6 +2423,7 @@
         : IDIOMAS_PADRAO,
       ambiente_barulhento: b.ambiente_barulhento === true,
       anti_eco: b.anti_eco === true,
+      palavra_ativacao: b.palavra_ativacao === true,
       personalidade: typeof b.personalidade === "string" ? b.personalidade : "mordomo",
       personalidades: Array.isArray(b.personalidades) && b.personalidades.length
         ? b.personalidades.filter((p) => p && typeof p.id === "string" && typeof p.rotulo === "string")
@@ -2930,7 +2933,7 @@
     status: $("config-status"), salvar: $("config-salvar"), fechar: $("config-fechar"), x: $("config-x"),
     nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"),
     idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), personalidade: $("cfg-personalidade"),
-    eco: $("cfg-eco"), notaEleven: $("cfg-nota-eleven"), cores: $("cfg-cores"),
+    eco: $("cfg-eco"), ativacao: $("cfg-ativacao"), notaEleven: $("cfg-nota-eleven"), cores: $("cfg-cores"),
     spEstado: $("cfg-sp-estado"), spId: $("cfg-sp-id"), spRetorno: $("cfg-sp-retorno"),
     spConectar: $("cfg-sp-conectar"), spDesconectar: $("cfg-sp-desconectar"), spRes: $("cfg-sp-res"),
     visualNome: $("cfg-visual-nome"), escolherVisual: $("cfg-escolher-visual"),
@@ -3013,6 +3016,7 @@
     cx.fone.checked = e.fone;
     cx.barulho.checked = e.ambiente_barulhento;
     cx.eco.checked = e.anti_eco;
+    cx.ativacao.checked = e.palavra_ativacao;
     cx.idioma.replaceChildren(...e.idiomas.map((i) => {
       const op = document.createElement("option");
       op.value = i.id;
@@ -3077,7 +3081,7 @@
     painel.sujo = true;
     painel.avisouSujo = false;
   }
-  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.cores, cx.barulho, cx.eco, cx.chave, cx.elChave, cx.elVozId]) {
+  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.cores, cx.barulho, cx.eco, cx.ativacao, cx.chave, cx.elChave, cx.elVozId]) {
     no.addEventListener("input", marcarSujo);
     no.addEventListener("change", marcarSujo);
   }
@@ -3377,6 +3381,7 @@
       idioma: cx.idioma.value || cfgEstado.idioma, ambiente_barulhento: cx.barulho.checked,
       personalidade: cx.personalidade.value || cfgEstado.personalidade,
       anti_eco: cx.eco.checked,
+      palavra_ativacao: cx.ativacao.checked,
       cores_painel: cx.cores.value || cfgEstado.cores_painel,
     };
     const novaFonte = eleven.salvar ? cfgEstado.fonte_voz : (painel.fonte || cfgEstado.fonte_voz);
@@ -3384,6 +3389,7 @@
     if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone
       || prefs.idioma !== cfgEstado.idioma || prefs.ambiente_barulhento !== cfgEstado.ambiente_barulhento
       || prefs.personalidade !== cfgEstado.personalidade || prefs.anti_eco !== cfgEstado.anti_eco
+      || prefs.palavra_ativacao !== cfgEstado.palavra_ativacao
       || prefs.cores_painel !== cfgEstado.cores_painel || "fonte_voz" in prefs) {
       r = await api("salvar_preferencias", prefs);
       if (!deuCerto(r)) { falhar("geral", mensagemDe(r, "Não consegui salvar as preferências.")); return; }

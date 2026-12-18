@@ -18,6 +18,7 @@ from google.genai import types
 
 from jarvis import avisos, mudo, tela
 from jarvis.assistants import buffer_fala
+from jarvis.assistants.ativacao import DetectorOpenWakeWord, ErroAtivacao, PortaoAtivacao
 from jarvis.assistants.audio import CHUNK, MIC_MIME_TYPE, MIC_RATE, SPEAKER_RATE, AudioIO
 from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice
 from jarvis.assistants.observer import AssistantObserver, NullObserver, pcm_level
@@ -194,6 +195,11 @@ class LiveAssistant:
         self._anuncios: asyncio.Queue[tuple[str, float]] = asyncio.Queue()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._sessao: Any = None  # sessao Live conectada agora (botao "olhar a tela")
+        # Palavra de ativacao: detector carregado uma vez (fica entre reconexoes) e o portao
+        # da sessao atual. ``_detector_falhou``: nao tenta carregar de novo a cada reconexao.
+        self._detector: Any = None
+        self._detector_falhou = False
+        self._ativacao: PortaoAtivacao | None = None
 
     # -------------------------------------------------------------- configuracao
     def _build_elevenlabs(self) -> ElevenLabsVoice | None:
@@ -536,6 +542,9 @@ class LiveAssistant:
         await self._mic_call(self.audio.open_mic)
         # Ambiente barulhento: so a voz bem acima do ruido de fundo chega ao Google.
         portao = PortaoRuido(CHUNK / MIC_RATE) if self.settings.ambiente_barulhento else None
+        # Palavra de ativacao: nada vai ao Google ate o detector local ouvir "Hey Jarvis".
+        ativacao = await self._criar_ativacao()
+        self._ativacao = ativacao
         try:
             while True:
                 data = await self._mic_call(self.audio.read_mic)
@@ -543,29 +552,104 @@ class LiveAssistant:
                 # (senao ele ouve a si mesmo). O fluxo nunca para: o detector de fala do
                 # Gemini continua acompanhando e reconhece quando o senhor volta a falar.
                 pedacos = [data]
+                ouvido = data  # o que o detector da palavra de ativacao escuta
                 if mudo.ativo():
                     # Botao de mudo: o Google so recebe silencio ate o senhor clicar de novo.
                     pedacos = [bytes(len(data))]
                     if portao is not None:
                         portao.reiniciar()
+                    if ativacao is not None:
+                        if ativacao.acordado:
+                            await self._ativacao_dormiu(session, ativacao, desligar=True)
+                        continue  # mudo + ativacao: nada vai ao Google, nem silencio
                 elif self._ouvindo_agora():
                     nivel = pcm_level(data)
-                    self._notify_optional("on_level", nivel * MIC_LEVEL_FACTOR)
+                    if ativacao is None or ativacao.acordado:
+                        self._notify_optional("on_level", nivel * MIC_LEVEL_FACTOR)
                     if portao is not None:
                         pedacos = portao.processar(data, nivel)
                 else:
                     pedacos = [bytes(len(data))]
+                    ouvido = pedacos[0]  # ele mesmo falando nao conta como "Hey Jarvis"
                     if portao is not None:
                         portao.reiniciar()
+                if ativacao is not None:
+                    pedacos, evento = await asyncio.to_thread(ativacao.processar, ouvido, pedacos)
+                    if evento == "acordou":
+                        logger.info("palavra de ativação: ouvindo")
+                        self._notify_optional("on_state", "listening")
+                    elif evento == "dormiu":
+                        await self._ativacao_dormiu(session, ativacao)
                 for pedaco in pedacos:
                     await session.send_realtime_input(
                         audio=types.Blob(data=pedaco, mime_type=MIC_MIME_TYPE)
                     )
         finally:
+            self._ativacao = None
             try:
                 self.audio.close_mic()
             except Exception:  # noqa: BLE001 - fechar nunca esconde o erro de verdade
                 logger.debug("falha ao fechar o microfone", exc_info=True)
+
+    def _ocupado_na_conversa(self) -> bool:
+        """True com conversa em andamento: ele falando, resposta pendente ou acao rodando."""
+        return (
+            self.speaking
+            or self._reply_deadline is not None
+            or self._tools_running()
+            or not self.audio_queue.empty()
+            or self._clock() < self._surdo_ate
+        )
+
+    async def _criar_ativacao(self) -> PortaoAtivacao | None:
+        """Portao da palavra de ativacao desta sessao; None = desligada (ou sem detector).
+
+        Sem o detector (pacote ausente, modelo nao baixou), o Jarvis volta a ouvir tudo,
+        como antes da opcao existir, e registra o motivo no log uma vez.
+        """
+        if not self.settings.palavra_ativacao or self._detector_falhou:
+            return None
+        if self._detector is None:
+            try:
+                self._detector = await asyncio.to_thread(
+                    DetectorOpenWakeWord,
+                    self.settings.modelo_ativacao,
+                    self.settings.limiar_ativacao,
+                )
+            except ErroAtivacao as erro:
+                self._detector_falhou = True
+                logger.error("palavra de ativação desligada: %s", erro)
+                return None
+            logger.info(
+                "palavra de ativação ligada (modelo %s, limiar %.2f, janela %.0f s)",
+                self.settings.modelo_ativacao,
+                self.settings.limiar_ativacao,
+                self.settings.janela_conversa_s,
+            )
+        ativacao = PortaoAtivacao(
+            self._detector,
+            CHUNK / MIC_RATE,
+            janela_s=self.settings.janela_conversa_s,
+            ocupado=self._ocupado_na_conversa,
+            relogio=self._clock,
+        )
+        ativacao.dormir()
+        self._notify_optional("on_state", "idle")
+        return ativacao
+
+    async def _ativacao_dormiu(
+        self, session: Any, ativacao: PortaoAtivacao, desligar: bool = False
+    ) -> None:
+        """Janela de conversa fechou: avisa o Google que o audio acabou e mostra "em espera"."""
+        if desligar:
+            ativacao.dormir()
+        logger.info("palavra de ativação: em espera")
+        self._notify_optional("on_level", 0.0)
+        self._notify_optional("on_state", "idle")
+        try:
+            await session.send_realtime_input(audio_stream_end=True)
+        except Exception:  # noqa: BLE001 - so um aviso; a proxima fala segue normal
+            logger.debug("falha ao enviar fim do audio", exc_info=True)
 
     @staticmethod
     async def _mic_call(func: Any) -> Any:
@@ -591,6 +675,8 @@ class LiveAssistant:
                     if content.input_transcription.text.strip():
                         # Fala nova do senhor: ordens dele voltam a valer para a internet.
                         self._nova_fala_no_registro()
+                        if self._ativacao is not None:
+                            self._ativacao.atividade()  # conversa segue: janela fica aberta
                         if not self._turn_answered:
                             self._arm_reply_deadline()  # o senhor falou: conta o tempo
                 if self._from_model(message):
