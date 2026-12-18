@@ -1,7 +1,8 @@
 """Preferencias do Jarvis guardadas fora da pasta do projeto (nada secreto fica aqui).
 
 Chaves: ``visual``, ``voz``, ``nome``, ``fone`` (bool), ``idioma`` (veja ``jarvis.idiomas``),
-``ambiente_barulhento`` (bool), ``anti_eco`` (bool), ``personalidade``, ``configurado`` (bool),
+``ambiente_barulhento`` (bool), ``anti_eco`` (bool), ``personalidade``, ``cores_painel``,
+``configurado`` (bool),
 ``elevenlabs_voz_nome``, ``fonte_voz`` e ``permissoes`` (veja ``jarvis.tools.permissoes``).
 As chaves de API ficam no ``.env`` da mesma pasta (veja ``jarvis.armazenamento``).
 
@@ -54,6 +55,7 @@ CHAVE_IDIOMA = "idioma"
 CHAVE_BARULHO = "ambiente_barulhento"
 CHAVE_PERSONALIDADE = "personalidade"
 CHAVE_ANTI_ECO = "anti_eco"
+CHAVE_CORES = "cores_painel"
 CHAVE_CONFIGURADO = "configurado"
 CHAVE_ELEVENLABS_VOZ_NOME = "elevenlabs_voz_nome"
 CHAVE_FONTE_VOZ = "fonte_voz"
@@ -253,3 +255,35 @@ def salvar_permissoes(dados: object, caminho: Path | None = None) -> bool:
         return False
     logger.info("permissoes salvas: %s", validas)
     return True
+
+
+# Cores do painel (os painéis laterais e o topo). "auto" segue a cor do visual escolhido.
+# Os ids batem com as paletas do orb.html (CSS e PALETAS).
+CORES_PADRAO = "auto"
+CORES_PAINEL: dict[str, str] = {
+    "auto": "Automática (a cor do visual)",
+    "petroleo": "Petróleo (verde-água)",
+    "nuvem": "Nuvem (verde-água claro)",
+    "aurora": "Aurora (ciano e laranja)",
+    "aura": "Aura (azul)",
+    "brasil": "Brasil (verde e amarelo)",
+    "por_do_sol": "Pôr do sol (laranja)",
+    "rubi": "Rubi (vermelho)",
+    "grafite": "Grafite (cinza)",
+}
+
+
+def cores_validas(valor: object) -> bool:
+    """True se ``valor`` é um id de cores do painel."""
+    return isinstance(valor, str) and valor in CORES_PAINEL
+
+
+def cores_do_painel(prefs: dict[str, Any] | None = None) -> str:
+    """As cores do painel salvas (ou ``"auto"`` se nada válido foi salvo)."""
+    valor = (prefs if prefs is not None else carregar()).get(CHAVE_CORES)
+    return valor if cores_validas(valor) else CORES_PADRAO
+
+
+def lista_cores_para_janela() -> list[dict[str, str]]:
+    """``[{id, rotulo}]`` na ordem de exibição."""
+    return [{"id": i, "rotulo": r} for i, r in CORES_PAINEL.items()]

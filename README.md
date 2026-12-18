@@ -7,7 +7,8 @@
 
 Um assistente pessoal que **ouve, conversa e age** no seu computador. Você fala
 "Jarvis, abre a calculadora" ou "cria uma pasta Fotos na área de trabalho" e ele faz,
-respondendo com voz em português, no tom de um mordomo britânico educado.
+respondendo com voz em português, no tom de um mordomo britânico educado (ou com sotaque
+brasileiro, nas [personalidades](#personalidades)).
 
 Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 (usa a camada gratuita do Google Gemini).
@@ -17,7 +18,12 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 **Produzido por [Mateus Maia Miranda](https://github.com/mateusmirandaia)**, Engenheiro de
 Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagram.com/mateusmirandaia.ia/)).
 
+> ### 📖 [Manual completo do Jarvis](docs/MANUAL.md) · 🆕 [Novidades da 1.0.2 com prints](docs/MANUAL-1.0.2.md)
+> Tudo o que ele faz, como configurar e o que pedir, com as telas de verdade. Inclui as
+> personalidades com sotaque (Oxente IA e o Cão Caramelo), cores do painel e o **Spotify por voz**.
+
 **Por onde começar:**
+- Quer saber tudo o que ele faz? Leia o **[Manual completo](docs/MANUAL.md)**.
 - Nunca programou? Abra o **[Guia do Jarvis](docs/guia/index.html)**: do download até a primeira
   conversa, passo a passo.
 - Quer entender como ele funciona por dentro? Faça o curso
@@ -251,14 +257,15 @@ Ao lado dele fica o **olho**: um clique e o Jarvis olha a sua tela **uma vez** e
 aparece (precisa da permissão **Olhar a tela**). Enquanto ele olha, a pílula mostra "olhando a
 tela…".
 
-O botão de **engrenagem**, no canto superior direito, abre as configurações em 5 abas:
+O botão de **engrenagem**, no canto superior direito, abre as configurações em 6 abas:
 
 | Aba | O que tem |
 |---|---|
-| **Geral** | Como ele te chama, **em que idioma conversamos** (Português do Brasil, que é o padrão, Português de Portugal, Espanhol ou Inglês: ele fica preso no idioma escolhido e não tenta adivinhar outro), **qual é o meu jeito de falar** (veja [Personalidades](#personalidades)), **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, a caixinha **"Ambiente barulhento"** (TV, gente conversando: ele só escuta a voz que se destaca do barulho), a caixinha **"Anti-eco forte"** (se ele se ouve pela caixa de som), os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
+| **Geral** | Como ele te chama, **em que idioma conversamos** (Português do Brasil, que é o padrão, Português de Portugal, Espanhol ou Inglês: ele fica preso no idioma escolhido e não tenta adivinhar outro), **qual é o meu jeito de falar** (veja [Personalidades](#personalidades)), as **cores do painel**, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, a caixinha **"Ambiente barulhento"** (TV, gente conversando: ele só escuta a voz que se destaca do barulho), a caixinha **"Anti-eco forte"** (se ele se ouve pela caixa de som), os botões **Testar som** e **Testar microfone** (com a barra de nível) e o visual. |
 | **Permissões** | O que o Jarvis pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
 | **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
 | **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
+| **Spotify** | Conecta o seu Spotify (opcional, precisa de Premium) para tocar música pelo nome. Explica tudo e tem o passo a passo. Veja [Spotify](#spotify). |
 | **Sobre** | Versão, link do repositório, a caixinha do **aviso de versão nova** e botões para abrir a pasta das configurações e a pasta dos logs. |
 
 Clique em **Salvar e aplicar**: o Jarvis reinicia a voz com as escolhas novas, sem fechar a janela.
@@ -266,6 +273,8 @@ Clique em **Salvar e aplicar**: o Jarvis reinicia a voz com as escolhas novas, s
 Se a chave do Google parar de funcionar, aparece um aviso com o botão **Atualizar chave**.
 
 ## Personalidades
+
+> Manual ilustrado (com prints numerados) de tudo o que chegou na 1.0.2: [docs/MANUAL-1.0.2.md](docs/MANUAL-1.0.2.md).
 
 Na engrenagem, aba **Geral**, em **"Qual é o meu jeito de falar?"**, você escolhe como o Jarvis
 conversa. Muda **só o jeito de falar**: o que ele sabe fazer, as permissões e a segurança
@@ -281,15 +290,38 @@ continuam iguais. As personalidades valem com o idioma em **Português (Brasil)*
 | **Brasileiro raiz** | "Fechou, mano! Já abri aí. Tmj!" |
 | **Oxente IA** (a oficial do Brasil) | Mistura todos os sotaques e os jargões mais brabos: "Oxe, uai, bah, mano! Abri procê, tá ligado? Tmj!" |
 
-Cada personalidade (fora o mordomo) já vem com o **seu rosto**: um rosto verde e amarelo que
-mexe a boca com a voz, pisca e muda de expressão (ouvindo, pensando, falando), com acessórios
-próprios: chapéu de palha e cafezinho (mineiro), chapéu de couro (nordestino), óculos escuros e
-sol (carioca), lenço e chimarrão (gaúcho), boné aba reta (raiz) e, na Oxente IA, um rodízio de
-chapéus com faixa verde e amarela. Nessas personalidades o rosto é fixo e o botão "Trocar visual"
-some; no Mordomo Jarvis, os visuais de sempre continuam.
+Cada personalidade (fora o mordomo) já vem com o **seu personagem**, um bonequinho desenhado
+que mexe a boca com a voz, pisca e muda de expressão (ouvindo, pensando, falando): o **Pão de
+Queijo** (mineiro, com cafezinho), o **Nordestino** de chapéu de palha, o **Malandro Carioca**
+de panamá e palito na boca, o **Gaúcho** de chapéu, bigodão e lenço vermelho, o **Brasileiro
+Raiz** de boné BR e óculos espelhado, e o **Cão Caramelo** na Oxente IA. O nome do personagem
+aparece no canto de cima, e ele **passa a se chamar assim**: na Oxente IA você chama
+"Caramelo", no mineiro, "Pão de Queijo" (chamar "Jarvis" continua funcionando). Nessas personalidades o personagem é fixo e o botão "Trocar visual"
+some; no Mordomo Jarvis, os visuais de sempre continuam. Os painéis laterais aparecem em todos.
+
+**Cores do painel:** na engrenagem (aba Geral) você escolhe a cor dos painéis e do topo:
+automática (a cor do visual), Petróleo, Nuvem, Aurora, Aura, Brasil, Pôr do sol, Rubi ou
+Grafite. A cor muda na hora para você ver; clique em Salvar para manter.
 
 Dica: com a **voz do Google** fica ainda mais engraçado. O sotaque é de carinho: sem palavrão e
 sem piada com o jeito de falar de ninguém.
+
+## Spotify
+
+Com o Spotify conectado (opcional, **precisa de Spotify Premium**), você pede por voz:
+"toca Legião Urbana", "põe a playlist de rock", "o que está tocando?", "pula a música",
+"põe essa na fila", "liga o aleatório", "volume do Spotify no 40". Numa personalidade, chame
+pelo nome dela: "Caramelo, toca um forró".
+
+Como o Jarvis é grátis e aberto, **cada pessoa cria o próprio app** no painel de desenvolvedor
+do Spotify (grátis, uns 5 minutos), cola o **Client ID** na engrenagem, aba **Spotify**, e
+clica em **Conectar**. O login abre no navegador e é seguro (PKCE): não existe senha do app no
+computador, e o Jarvis só pede para ver e controlar o player. Ele precisa da permissão
+**Lembretes, anotações e som**.
+
+Sem conectar, ele continua pausando e pulando a música pelas teclas de mídia do Windows.
+
+Passo a passo completo, o que ele guarda e problemas comuns: [docs/SPOTIFY.md](docs/SPOTIFY.md).
 
 ## Permissões
 
@@ -356,6 +388,7 @@ eles usam a chave que você já salvou pela janela (ou a do `.env`). Sem chave, 
 - "Me lembra em 20 minutos de tirar o bolo." / "Timer de 5 minutos." / "Quais lembretes eu tenho?"
 - "Anota aí: comprar ração." / "Lê minhas anotações."
 - "Aumenta o volume." / "Volume no 30." / "Pausa a música." / "Próxima."
+- Com o [Spotify](#spotify) conectado: "Toca Legião Urbana." / "O que está tocando?" / "Põe Evidências na fila."
 - "Olha minha tela: que erro é esse?" / "Isso aqui é golpe?"
 
 Cada um desses só funciona com a permissão certa ligada (veja [Permissões](#permissões)).
@@ -570,6 +603,9 @@ O Jarvis foi feito para ser seguro para qualquer pessoa que baixar:
   nada é criado, movido ou apagado nelas.
 - **Nunca sobrescreve.** Mover, copiar ou criar com um nome que já existe é recusado.
 - **Processos do sistema e o terminal do Jarvis não podem ser fechados.**
+- **Spotify (opcional) com login seguro.** O login usa PKCE (sem senha do app), a volta do
+  login só é aceita no próprio computador (`127.0.0.1`), e o Jarvis só pede para ver e
+  controlar o player. A autorização fica junto com as chaves e nunca aparece na tela nem no log.
 - **A chave não sai do seu computador** (só vai para o Google). Ela fica em
   `%APPDATA%\Jarvis\.env`, nunca aparece no log, e a janela mostra só os 4 últimos caracteres.
 
@@ -601,6 +637,8 @@ jarvis/
 │   ├── notificacao.py        # notificação do Windows
 │   ├── tela.py               # foto da tela em memória ("olha minha tela")
 │   ├── atualizacao.py        # aviso de versão nova (só lê o GitHub)
+│   ├── personalidades.py     # jeitos de falar e o nome de cada personalidade
+│   ├── spotify.py            # Spotify (opcional): login seguro (PKCE) e chamadas da API
 │   ├── avisos/               # internet_<Voz>.wav (8 vozes) e elevenlabs_Charon.wav
 │   ├── os_integration/
 │   │   ├── windows.py        # janelas, processos e caixa de confirmação do Windows
@@ -610,7 +648,7 @@ jarvis/
 │   │   ├── orb.html          # a "casca": assistente, engrenagem, tela de escolha, painel
 │   │   ├── api_config.py     # funções que a janela pode chamar (lista fechada)
 │   │   ├── preferencias.py   # voz, nome, fone e visual (fora da pasta do projeto)
-│   │   ├── visuais/          # um .js por visual (galaxia, globo, cortex...), Canvas puro
+│   │   ├── visuais/          # um .js por visual (galaxia, globo, cortex...) e rostos.js (personagens)
 │   │   ├── amostras/         # um .wav por voz do Google (botão "Ouvir")
 │   │   └── jarvis.ico        # ícone
 │   ├── tools/                # a LISTA FECHADA de ações
@@ -624,6 +662,7 @@ jarvis/
 │   │   ├── net_guard.py      # só internet pública (contra ataques à rede de casa)
 │   │   ├── lembrete_tools.py # lembretes, timers e anotações
 │   │   ├── media_tools.py    # volume e música (teclas de mídia)
+│   │   ├── spotify_tools.py  # tocar pelo nome, pular, fila e volume no Spotify conectado
 │   │   ├── tela_tools.py     # olhar a tela quando pedido
 │   │   ├── file_tools.py     # arquivos e pastas, ler arquivos, documento do Word
 │   │   └── office_tools.py   # deixar e-mail pronto (nunca envia)
@@ -646,6 +685,11 @@ jarvis/
 └── docs/
     ├── ARQUITETURA.md
     ├── SEGURANCA.md
+    ├── MANUAL.md             # manual completo (todas as capacidades, com telas)
+    ├── MANUAL-1.0.2.md       # manual ilustrado da 1.0.2 (prints com setas e números)
+    ├── img/                  # imagens do manual
+    ├── SPOTIFY.md            # conectar o Spotify (passo a passo)
+    ├── NOVIDADES-1.0.2.md    # tudo o que mudou na 1.0.2
     ├── INSTALADOR.md
     ├── DIARIO.md
     ├── guia/                 # Guia do Jarvis para quem não programa (abra o index.html)
@@ -738,6 +782,7 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 | A voz dele está robótica, metálica ou com som de telefone | Clique em **Testar som** na engrenagem. Se a frase gravada também sair estranha, o problema é o fone ou o driver: com fone **Bluetooth**, use o microfone do computador e deixe o fone só como saída (quando o microfone do fone é usado, o Windows passa para o modo "viva-voz" e todo o som fica com cara de telefone). Se só a voz ao vivo engasgar, é a internet: tente `JARVIS_PREBUFFER_MS=300`. |
 | O lembrete tocou, mas a notificação não apareceu | Confira se as notificações do Windows estão ligadas (Configurações > Sistema > Notificações) e se o modo "Não perturbe" está desligado. |
 | Ele diz "Desculpe, estou tendo problemas com a sua internet" | O Google não respondeu em 12 s ou a conexão caiu. Ele reconecta sozinho; espere um pouco e fale de novo. Se repetir sempre, confira a internet. |
+| Algo com o Spotify ("não está conectado", "não aceitou o login", "nenhum aparelho") | Veja a tabela em [docs/SPOTIFY.md](docs/SPOTIFY.md#problemas-comuns). |
 | Qualquer outro problema | Veja o log (engrenagem > Sobre > Logs > **Abrir pasta**): o erro completo fica registrado lá. |
 
 ## Limites conhecidos

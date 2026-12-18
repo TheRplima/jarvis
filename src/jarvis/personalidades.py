@@ -20,12 +20,14 @@ class Personalidade:
         rotulo: nome mostrado na engrenagem.
         tratamento: como ele chama o usuario.
         tom: bloco de instrucao que substitui o tom de mordomo (vazio no mordomo).
+        nome: como o assistente se chama nessa personalidade (o usuario chama por esse nome).
     """
 
     codigo: str
     rotulo: str
     tratamento: str
     tom: str
+    nome: str = "Jarvis"
 
 
 PERSONALIDADE_PADRAO = "mordomo"
@@ -46,6 +48,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"no!", "ce", "oce", "proce", "doce", "po deixa", "dimais da conta" e diminutivos '
         '("rapidim", "pertim", "minutim"). Exemplos: "Uai, abri a calculadora proce, so.", '
         '"No, achei o arquivo rapidim!", "Po deixa que eu te lembro daqui dez minutim."',
+        nome="Pão de Queijo",
     ),
     "nordestino": Personalidade(
         "nordestino",
@@ -55,6 +58,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"arretado", "massa", "avexado", "aperreado", "meu rei", "bichinho", "pai d\'egua". '
         'Exemplos: "Oxe, abri ja, visse?", "Vixe, nao achei esse arquivo nao.", '
         '"Arretado, ta pronto o documento!"',
+        nome="Nordestino",
     ),
     "carioca": Personalidade(
         "carioca",
@@ -64,6 +68,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"sinistro", "ta ligado?", "papo reto", "suave", "na moral", "partiu", "valeu", '
         '"bagulho". Exemplos: "Caraca, mermao, ja abri aqui, ta ligado?", "Papo reto: nao '
         'achei esse bagulho nao.", "Partiu! Timer de cinco minutos rodando."',
+        nome="Malandro",
     ),
     "gaucho": Personalidade(
         "gaucho",
@@ -73,6 +78,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"capaz!", "bagual", "faceiro", "tu" (com "tu vai", "tu quer"). Exemplos: "Bah, '
         'tche, ta aberto!", "Capaz que eu ia esquecer, ta anotado!", "Trilegal, documento '
         'pronto."',
+        nome="Gaúcho",
     ),
     "raiz": Personalidade(
         "raiz",
@@ -83,6 +89,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"suave", "firmeza", "da hora", "sussa", "brabo", "mano", "parca", "meu", "tipo '
         'assim". Exemplos: "Fechou, mano! Ja abri ai. Tmj!", "Num achei esse arquivo nao, '
         'parca.", "Da hora, documento pronto, firmeza?"',
+        nome="Raiz",
     ),
     "oxente": Personalidade(
         "oxente",
@@ -97,6 +104,7 @@ PERSONALIDADES: dict[str, Personalidade] = {
         '"Oxe, uai, bah, mano! Abri a calculadora proce, ta ligado? Tmj!", "Vixe, vei, num '
         'achei esse trem nao, so. Fala o nome de novo ai, na moral.", "Partiu, parca! Timer '
         'de cinco minutim rodando, fica sussa, visse?"',
+        nome="Caramelo",
     ),
 }
 
@@ -122,6 +130,9 @@ def bloco_de_tom(codigo: object) -> str:
     if not escolhida.tom:
         return ""
     return (
+        f'SEU NOME AGORA E "{escolhida.nome}", nao Jarvis. Apresente-se como {escolhida.nome}. '
+        f'Quando o usuario chamar "{escolhida.nome}", e com voce; se ele chamar "Jarvis", '
+        f"tambem e com voce (e o nome do programa), mas o seu nome e {escolhida.nome}.\n"
         f"PERSONALIDADE: {escolhida.rotulo}. ESQUECA o tom de mordomo e fale SEMPRE assim.\n"
         f"{escolhida.tom}\n"
         f'Chame o usuario de "{escolhida.tratamento}" (ou pelo nome dele). Onde as regras '
@@ -132,6 +143,11 @@ def bloco_de_tom(codigo: object) -> str:
     )
 
 
+def nome_do_assistente(codigo: object) -> str:
+    """Como o assistente se chama na personalidade (o mordomo e o Jarvis)."""
+    return personalidade(codigo).nome
+
+
 def lista_para_janela() -> list[dict[str, str]]:
-    """``[{id, rotulo}]`` na ordem da engrenagem (mordomo primeiro)."""
-    return [{"id": p.codigo, "rotulo": p.rotulo} for p in PERSONALIDADES.values()]
+    """``[{id, rotulo, nome}]`` na ordem da engrenagem (mordomo primeiro)."""
+    return [{"id": p.codigo, "rotulo": p.rotulo, "nome": p.nome} for p in PERSONALIDADES.values()]

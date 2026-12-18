@@ -123,3 +123,32 @@ def test_sessao_live_usa_a_personalidade(tmp_path: Path) -> None:
         warnings.simplefilter("ignore")
         jarvis = live.LiveAssistant(settings, registry, observer=NullObserver())
     assert "PERSONALIDADE: Nordestino" in str(jarvis.config.system_instruction)
+
+
+@pytest.mark.parametrize(
+    ("codigo", "nome"),
+    [
+        ("mordomo", "Jarvis"),
+        ("mineiro", "Pão de Queijo"),
+        ("carioca", "Malandro"),
+        ("oxente", "Caramelo"),
+    ],
+)
+def test_cada_personalidade_tem_o_seu_nome(codigo: str, nome: str) -> None:
+    assert personalidades.nome_do_assistente(codigo) == nome
+    texto = build_system_prompt({}, [], personalidade=codigo)
+    assert f"Voce e o {nome}," in texto
+    if codigo != "mordomo":
+        assert f'SEU NOME AGORA E "{nome}"' in texto
+
+
+def test_fora_do_pt_br_o_nome_volta_a_ser_jarvis() -> None:
+    texto = build_system_prompt({}, [], idioma="en-US", personalidade="oxente")
+    assert "Voce e o Jarvis," in texto
+    assert "Caramelo" not in texto
+
+
+def test_janela_recebe_o_nome() -> None:
+    nomes = {p["id"]: p["nome"] for p in personalidades.lista_para_janela()}
+    assert nomes["oxente"] == "Caramelo"
+    assert nomes["mordomo"] == "Jarvis"

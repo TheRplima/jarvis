@@ -46,6 +46,10 @@ EXPECTED_NAMES = [
     # som do computador
     "change_volume",
     "control_media",
+    "spotify_play",
+    "spotify_control",
+    "spotify_now_playing",
+    "spotify_add_to_queue",
     # tela
     "look_at_screen",
 ]

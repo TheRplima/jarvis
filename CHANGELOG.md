@@ -14,10 +14,28 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   (padrão), Mineiro, Nordestino, Carioca, Gaúcho, Brasileiro raiz e **Oxente IA**, a oficial do
   Brasil, que mistura todos os sotaques e os jargões mais brabos (`JARVIS_PERSONALIDADE`). Muda
   só o jeito de falar; permissões e segurança continuam iguais. Vale em Português (Brasil).
-- **Rostos das personalidades:** cada uma (fora o mordomo) tem um rosto animado verde e amarelo
-  que mexe a boca com o volume real da voz, pisca e muda de expressão, com acessórios próprios
-  (`ui/visuais/rostos.js`). Nessas personalidades o rosto é fixo e "Trocar visual" fica escondido;
-  ao voltar para o Mordomo Jarvis, volta o visual escolhido.
+- **Personagens das personalidades:** cada uma (fora o mordomo) tem um bonequinho animado que
+  mexe a boca com o volume real da voz, pisca e muda de expressão: Pão de Queijo (mineiro),
+  Nordestino de chapéu de palha, Malandro Carioca, Gaúcho de bigodão e lenço, Brasileiro Raiz e
+  o Cão Caramelo (Oxente IA) (`ui/visuais/rostos.js`). O nome do personagem aparece no canto de
+  cima e os painéis laterais continuam. Nessas personalidades o personagem é fixo e "Trocar
+  visual" fica escondido; ao voltar para o Mordomo Jarvis, volta o visual escolhido.
+- **Cada personalidade tem o seu nome:** ela se apresenta e atende por ele (Pão de Queijo,
+  Nordestino, Malandro, Gaúcho, Raiz e Caramelo na Oxente IA); "Jarvis" continua valendo. Na
+  conversa da tela aparece esse nome. Fora do Português (Brasil) volta a ser o Jarvis.
+- **Cores do painel** na engrenagem (aba Geral): automática (a cor do visual) ou Petróleo, Nuvem,
+  Aurora, Aura, Brasil, Pôr do sol, Rubi e Grafite. Prévia na hora; fica ao salvar.
+- **Spotify (opcional, precisa de Premium)**: nova aba **Spotify** na engrenagem com o passo a
+  passo para criar o app, o endereço de retorno para copiar, o Client ID e os botões Conectar e
+  Desconectar. Login seguro no navegador (PKCE, sem senha do app; retorno só em `127.0.0.1`).
+  Por voz: tocar música, artista, álbum ou playlist pelo nome, ver o que está tocando, pôr na
+  fila, pausar, continuar, pular, voltar, aleatório e volume do Spotify (`spotify_play`,
+  `spotify_control`, `spotify_now_playing`, `spotify_add_to_queue`, na permissão "Lembretes,
+  anotações e som"). Toda falha vira uma frase curta; sem conectar, ele avisa e continua usando
+  as teclas de mídia. Guia completo em [docs/SPOTIFY.md](docs/SPOTIFY.md).
+- **Manual completo** ([docs/MANUAL.md](docs/MANUAL.md)) com todas as capacidades e as telas, e
+  o **manual ilustrado da 1.0.2** ([docs/MANUAL-1.0.2.md](docs/MANUAL-1.0.2.md)) com prints
+  numerados. Link em destaque no topo do README.
 - **Anti-eco forte** na engrenagem (aba Geral, Som): para quem usa caixa de som perto do
   microfone e via o Jarvis responder à própria voz. Ele fica surdo enquanto fala (mesmo com
   "fone" marcado) e por mais um tempinho depois, e o começo da fala fica menos sensível

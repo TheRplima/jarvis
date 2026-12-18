@@ -30,6 +30,27 @@
     --texto2: #8FB8B2; --primaria: #2BA79B; --escura: #1E7F7A; --destaque: #F0EEE9;
     --erro: #FF6B6B; --vidro: rgba(8, 32, 31, 0.6); --vidro-forte: rgba(4, 16, 18, 0.94);
   }
+  /* Paletas extras para as cores do painel (engrenagem > Geral > Cores do painel). */
+  body[data-paleta="brasil"] {
+    --fundo: #03100A; --superficie: #082014; --linha: #145A32; --texto: #E8F5E9;
+    --texto2: #8FCBA0; --primaria: #1FA55A; --escura: #0E6B3A; --destaque: #FFD84A;
+    --erro: #FF5C5C; --vidro: rgba(8, 32, 20, 0.6); --vidro-forte: rgba(3, 16, 10, 0.94);
+  }
+  body[data-paleta="por_do_sol"] {
+    --fundo: #0F0605; --superficie: #1E0D0B; --linha: #4A2018; --texto: #FFE8DC;
+    --texto2: #E0A890; --primaria: #FF7A45; --escura: #B8402A; --destaque: #FFD166;
+    --erro: #FF4D6D; --vidro: rgba(30, 13, 11, 0.6); --vidro-forte: rgba(15, 6, 5, 0.94);
+  }
+  body[data-paleta="rubi"] {
+    --fundo: #0D0306; --superficie: #1C0A0F; --linha: #4A1422; --texto: #FFE3E8;
+    --texto2: #D99AA8; --primaria: #E63757; --escura: #8C1C33; --destaque: #FFC2CF;
+    --erro: #FF8A3D; --vidro: rgba(28, 10, 15, 0.6); --vidro-forte: rgba(13, 3, 6, 0.94);
+  }
+  body[data-paleta="grafite"] {
+    --fundo: #060708; --superficie: #111316; --linha: #2A2E33; --texto: #E6E8EB;
+    --texto2: #9AA1A9; --primaria: #C9D1D9; --escura: #5A636D; --destaque: #FFFFFF;
+    --erro: #FF5C5C; --vidro: rgba(17, 19, 22, 0.6); --vidro-forte: rgba(6, 7, 8, 0.94);
+  }
   body {
     --col: 280px;
     --f-titulo: "Bahnschrift", "Segoe UI", sans-serif;
@@ -76,6 +97,12 @@
     color: var(--primaria); white-space: nowrap;
   }
   #nome-visual { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* nome do personagem (rosto da personalidade) em destaque no canto */
+  #nome-visual.personagem {
+    color: #FFD84A; font-size: 12px; letter-spacing: 0.22em; padding: 4px 12px;
+    border: 1px solid rgba(255, 216, 74, 0.55); border-radius: 999px;
+    background: rgba(31, 165, 90, 0.22);
+  }
   #topo .separador { width: 1px; height: 14px; background: var(--linha); }
   #topo .espaco { flex: 1; }
   #pilula {
@@ -439,6 +466,8 @@
   .nota.alerta { border-left-color: var(--erro); }
   .avisos { margin: 10px 0 14px; padding: 10px 12px 10px 30px; border: 1px solid var(--linha); border-radius: 3px; background: rgba(255, 255, 255, 0.025); }
   .avisos li { font-size: 13px; line-height: 1.45; margin: 2px 0; }
+  .passos { margin: 8px 0 12px; padding-left: 22px; }
+  .passos li { font-size: 13px; line-height: 1.5; margin: 3px 0; }
   .avisos li::marker { color: var(--destaque); }
   .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
 
@@ -904,6 +933,7 @@
       <button id="cfg-aba-permissoes" type="button" role="tab" aria-controls="cfg-painel-permissoes" aria-selected="false" tabindex="-1" data-aba="permissoes">Permissões</button>
       <button id="cfg-aba-chave" type="button" role="tab" aria-controls="cfg-painel-chave" aria-selected="false" tabindex="-1" data-aba="chave">Chave do Google</button>
       <button id="cfg-aba-elevenlabs" type="button" role="tab" aria-controls="cfg-painel-elevenlabs" aria-selected="false" tabindex="-1" data-aba="elevenlabs">Voz personalizada (ElevenLabs)</button>
+      <button id="cfg-aba-spotify" type="button" role="tab" aria-controls="cfg-painel-spotify" aria-selected="false" tabindex="-1" data-aba="spotify">Spotify</button>
       <button id="cfg-aba-sobre" type="button" role="tab" aria-controls="cfg-painel-sobre" aria-selected="false" tabindex="-1" data-aba="sobre">Sobre</button>
     </div>
     <div class="config-corpo">
@@ -921,6 +951,11 @@
           <label for="cfg-personalidade">Qual é o meu jeito de falar?</label>
           <select id="cfg-personalidade"></select>
           <p class="fraco pequeno">Muda só o jeito de falar. As permissões e a segurança continuam iguais. Vale em Português (Brasil).</p>
+        </div>
+        <div class="campo">
+          <label for="cfg-cores">Cores do painel</label>
+          <select id="cfg-cores"></select>
+          <p class="fraco pequeno">Muda as cores dos painéis e do topo. Você já vê a cor ao escolher; clique em Salvar para manter.</p>
         </div>
         <fieldset id="cfg-fonte">
           <legend>Qual voz eu uso?</legend>
@@ -1039,6 +1074,54 @@
         <p id="cfg-el-res" class="resultado" role="status" aria-live="polite"></p>
       </section>
 
+      <section id="cfg-painel-spotify" role="tabpanel" aria-labelledby="cfg-aba-spotify" tabindex="0" hidden>
+        <div class="resumo">
+          <span>Situação:</span>
+          <span id="cfg-sp-estado" class="dado">desconectado</span>
+        </div>
+        <p><b>Opcional.</b> Com o Spotify conectado, você pede por voz: "toca Legião Urbana", "põe a playlist de rock", "o que está tocando?", "pula a música", "põe essa na fila".</p>
+        <ul class="avisos">
+          <li><b>Precisa de Spotify Premium.</b> O Spotify só deixa programas controlarem a música de contas Premium.</li>
+          <li>Cada pessoa cria o <b>próprio app</b> no Spotify (é grátis e leva uns 5 minutos). O app é seu: até 5 outras contas podem usar, se você liberar.</li>
+          <li>Sem conectar, eu continuo pausando e pulando a música pelas teclas de mídia do Windows.</li>
+          <li>Para eu usar o Spotify, a permissão <b>Lembretes, anotações e som</b> precisa estar ligada (aba Permissões).</li>
+        </ul>
+        <h2>1. Crie o seu app no Spotify</h2>
+        <ol class="passos">
+          <li>Abra o painel de desenvolvedor do Spotify e entre com a sua conta Premium.</li>
+          <li>Clique em <b>Create app</b>. Em <b>App name</b> e <b>App description</b>, escreva o que quiser (ex.: "Meu Jarvis").</li>
+          <li>Em <b>Redirect URIs</b>, cole exatamente o endereço abaixo e clique em <b>Add</b>.</li>
+          <li>Em <b>Which API/SDKs are you planning to use?</b>, marque <b>Web API</b>. Aceite os termos e clique em <b>Save</b>.</li>
+          <li>Na página do app, copie o <b>Client ID</b> (32 letras e números). Você <b>não</b> precisa do Client secret.</li>
+        </ol>
+        <div class="acoes">
+          <button id="cfg-sp-painel" class="botao" type="button">
+            <span>Abrir o painel do Spotify</span>
+            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M8 2h4v4M12 2 6.5 7.5M10 8.5V12H2V4h3.5"></path></svg>
+          </button>
+          <span class="fraco pequeno">abre no seu navegador</span>
+        </div>
+        <div class="campo">
+          <label for="cfg-sp-retorno">Endereço de retorno (Redirect URI) <span class="fraco">— cole no app do Spotify</span></label>
+          <div class="linha-campo">
+            <input id="cfg-sp-retorno" class="chave" type="text" readonly value="">
+            <button id="cfg-sp-copiar" class="botao" type="button">Copiar</button>
+          </div>
+        </div>
+        <h2>2. Conecte</h2>
+        <div class="campo">
+          <label for="cfg-sp-id">Client ID do seu app</label>
+          <input id="cfg-sp-id" class="chave" type="text" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="32 letras e números">
+        </div>
+        <p class="fraco pequeno">Ao clicar em Conectar, o login do Spotify abre no navegador. Entre e clique em <b>Agree</b>. Depois é só voltar aqui (você tem 3 minutos).</p>
+        <div class="acoes">
+          <button id="cfg-sp-conectar" class="botao primario" type="button">Conectar</button>
+          <button id="cfg-sp-desconectar" class="botao perigo" type="button">Desconectar</button>
+        </div>
+        <p id="cfg-sp-res" class="resultado" role="status" aria-live="polite"></p>
+        <p class="nota">Eu guardo só a autorização do Spotify no seu computador, junto com as outras chaves. Ela nunca aparece na tela nem nos logs. Para cortar o acesso a qualquer momento, clique em Desconectar (ou remova o app na sua conta do Spotify).</p>
+      </section>
+
       <section id="cfg-painel-sobre" role="tabpanel" aria-labelledby="cfg-aba-sobre" tabindex="0" hidden>
         <div class="criador">
           <span class="rotulo">Criado por</span>
@@ -1136,6 +1219,23 @@
       fundo: "#041012", superficie: "#08201F", linha: "#12403D", texto: "#F0EEE9", texto2: "#8FB8B2",
       primaria: "#2BA79B", escura: "#1E7F7A", clara: "#9FE3DA", destaque: "#F0EEE9", erro: "#FF6B6B",
       ouvindo: "#5FC8BE", pensando: "#9FE3DA", falando: "#F0EEE9",
+    },
+    // extras so para as cores do painel (os visuais continuam com a paleta deles)
+    brasil: {
+      fundo: "#03100A", superficie: "#082014", linha: "#145A32", texto: "#E8F5E9", texto2: "#8FCBA0",
+      primaria: "#1FA55A", escura: "#0E6B3A", destaque: "#FFD84A", erro: "#FF5C5C",
+    },
+    por_do_sol: {
+      fundo: "#0F0605", superficie: "#1E0D0B", linha: "#4A2018", texto: "#FFE8DC", texto2: "#E0A890",
+      primaria: "#FF7A45", escura: "#B8402A", destaque: "#FFD166", erro: "#FF4D6D",
+    },
+    rubi: {
+      fundo: "#0D0306", superficie: "#1C0A0F", linha: "#4A1422", texto: "#FFE3E8", texto2: "#D99AA8",
+      primaria: "#E63757", escura: "#8C1C33", destaque: "#FFC2CF", erro: "#FF8A3D",
+    },
+    grafite: {
+      fundo: "#060708", superficie: "#111316", linha: "#2A2E33", texto: "#E6E8EB", texto2: "#9AA1A9",
+      primaria: "#C9D1D9", escura: "#5A636D", destaque: "#FFFFFF", erro: "#FF5C5C",
     },
   };
 
@@ -1282,8 +1382,11 @@
   function nomeFerramenta(nome) {
     return String(nome == null ? "" : nome).replace(/_/g, " ").trim() || "—";
   }
+  // Nome do assistente na conversa: "Jarvis" no mordomo; nas personalidades, o nome delas
+  // (Caramelo, Pão de Queijo...). Atualizado por sincronizarRosto.
+  let nomeAssistente = "Jarvis";
   function rotuloQuem(quem) {
-    return quem === "jarvis" ? "Jarvis" : quem === "voce" ? "Você" : "Aviso";
+    return quem === "jarvis" ? nomeAssistente : quem === "voce" ? "Você" : "Aviso";
   }
   function hexRgba(hex, a) {
     const n = parseInt(String(hex).slice(1), 16) || 0;
@@ -1319,6 +1422,15 @@
   }
   function paletaDe(def) {
     return PALETAS[def.paleta] ? def.paleta : "petroleo";
+  }
+  // Cores do painel: a escolhida na engrenagem, ou ("auto") a do visual atual.
+  let coresPainel = "auto";
+  function paletaPainel(def) {
+    return coresPainel !== "auto" && PALETAS[coresPainel] ? coresPainel : paletaDe(def);
+  }
+  function aplicarCoresPainel(id) {
+    coresPainel = typeof id === "string" && (id === "auto" || PALETAS[id]) ? id : "auto";
+    if (defAtual) corpo.dataset.paleta = paletaPainel(defAtual);
   }
 
   // ------------------------------------------------------------------ tamanho e area
@@ -1391,15 +1503,15 @@
     const r = criarInstancia(def);
     defAtual = r.def;
     instAtual = r.inst;
-    const paleta = paletaDe(defAtual);
-    q.cores = PALETAS[paleta];
-    corpo.dataset.paleta = paleta;
+    q.cores = PALETAS[paletaDe(defAtual)]; // o visual desenha com a paleta dele
+    corpo.dataset.paleta = paletaPainel(defAtual); // o painel pode ter outra cor
     const modo = modoHud(defAtual);
     corpo.dataset.hud = modo;
     el.hudCompleto.hidden = modo !== "true";
     el.hudMinimo.hidden = modo !== "minimo";
     el.hudSimples.hidden = modo !== "false";
     el.nomeVisual.textContent = defAtual.nome || defAtual.id;
+    el.nomeVisual.classList.toggle("personagem", !!defAtual.oculto);
     atualizarCorEstado();
     atualizarCamadas(performance.now());
     redimensionar();
@@ -1423,6 +1535,12 @@
   function sincronizarRosto(personalidade) {
     const rosto = rostoDaPersonalidade(personalidade);
     personalidadeAtual = personalidade;
+    const p = cfgEstado.personalidades.find((x) => x.id === personalidade);
+    nomeAssistente = p && typeof p.nome === "string" && p.nome ? p.nome : "Jarvis";
+    const rotMin = document.querySelector("#linha-min .rotulo");
+    if (rotMin && !el.linhaMin.classList.contains("voce") && !el.linhaMin.classList.contains("sistema")) {
+      rotMin.textContent = nomeAssistente;
+    }
     el.btnTrocar.hidden = !!rosto;
     if (rosto) {
       if (defAtual !== rosto) trocarVisual(rosto.id);
@@ -1565,7 +1683,7 @@
   }
 
   function atualizarCamadas(agora) {
-    const p = paletaDe(defAtual || RESERVA);
+    const p = paletaPainel(defAtual || RESERVA);
     const pal = PALETAS[p];
     const acaoAtiva = agora < acaoAte;
     const regras = {
@@ -1584,7 +1702,7 @@
   }
 
   function atualizarCorEstado() {
-    const cor = corEstado(paletaDe(defAtual || RESERVA), estado);
+    const cor = corEstado(paletaPainel(defAtual || RESERVA), estado);
     corpo.style.setProperty("--estado", cor);
   }
 
@@ -1658,7 +1776,7 @@
     const t = temposAgora(agora);
     let total = 0;
     for (const k of ORDEM_ESTADOS) total += t[k];
-    const pal = paletaDe(defAtual || RESERVA);
+    const pal = paletaPainel(defAtual || RESERVA);
     const visiveis = ORDEM_ESTADOS.filter((k) => k !== "offline" || t.offline > 0);
     // barra empilhada
     const barra = el.barraEstados;
@@ -1755,7 +1873,7 @@
     const W = cv.width / dpr, H = cv.height / dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
-    const pal = paletaDe(defAtual || RESERVA);
+    const pal = paletaPainel(defAtual || RESERVA);
     const cores = PALETAS[pal];
     const alt = comMarcas ? 8 : H;
     const ini = agora - JANELA_LINHA_MS;
@@ -1819,7 +1937,7 @@
     c.setLineDash([2, 3]);
     c.beginPath(); c.moveTo(0, H - 0.5); c.lineTo(W, H - 0.5); c.stroke();
     c.setLineDash([]);
-    c.strokeStyle = corEstado(paletaDe(defAtual || RESERVA), "listening");
+    c.strokeStyle = corEstado(paletaPainel(defAtual || RESERVA), "listening");
     c.lineWidth = 1.2;
     c.beginPath();
     let aberto = false;
@@ -1854,7 +1972,7 @@
       if (defAtual && modoHud(defAtual) === "true") {
         const t = q.t;
         const nivelEntrada = estado === "speaking" ? 0 : suave.nivel;
-        desenharBarras(cvEntrada, 28, nivelEntrada, t, corEstado(paletaDe(defAtual), "listening"), false);
+        desenharBarras(cvEntrada, 28, nivelEntrada, t, corEstado(paletaPainel(defAtual), "listening"), false);
         desenharBarras(cvEspectro, 64, suave.nivel, t, estado === "speaking" ? q.cores.destaque : q.cores.primaria, true);
         if (camadas.acao.ativa && agora >= acaoAte) atualizarCamadas(agora);
       }
@@ -2091,7 +2209,7 @@
       li.className = fala.quem;
       const quem = document.createElement("span");
       quem.className = "quem rotulo";
-      quem.textContent = rotuloQuem(fala.quem);
+      quem.textContent = fala.rotulo || rotuloQuem(fala.quem);
       const txt = document.createElement("span");
       txt.textContent = fala.texto;
       li.append(quem, txt);
@@ -2175,13 +2293,15 @@
   // Fora do app (abrindo o arquivo no navegador) nao ha window.pywebview: devolve ok:false.
   const FORA_DO_APP = "indisponível fora do app";
   const LIMITE_API_MS = 45000;
+  // O login do Spotify espera a pessoa entrar no navegador (o Python desiste em 3 minutos).
+  const LIMITE_LONGO_MS = { spotify_conectar: 200000 };
   function api(nome, ...args) {
     const pv = window.pywebview;
     const f = pv && pv.api && pv.api[nome];
     if (typeof f !== "function") return Promise.resolve({ ok: false, mensagem: FORA_DO_APP });
     let timer = 0;
     const limite = new Promise((resolver) => {
-      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), LIMITE_API_MS);
+      timer = setTimeout(() => resolver({ ok: false, mensagem: "O Jarvis demorou demais para responder. Tente de novo." }), LIMITE_LONGO_MS[nome] || LIMITE_API_MS);
     });
     let chamada;
     try {
@@ -2242,7 +2362,7 @@
       { id: "internet", rotulo: "Abrir sites e pesquisar", descricao: "Abre sites, pesquisa e lê páginas para resumir." },
       { id: "email", rotulo: "Preparar e-mails", descricao: "Deixa o e-mail pronto no seu programa de e-mail. Quem envia é você." },
       { id: "outros_drives", rotulo: "Outros discos", descricao: "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas." },
-      { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música." },
+      { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música (e o Spotify, se você conectar)." },
       { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
     ],
     sempre_bloqueado: [
@@ -2268,6 +2388,15 @@
     { id: "pt-BR", rotulo: "Português (Brasil)" }, { id: "pt-PT", rotulo: "Português (Portugal)" },
     { id: "es-ES", rotulo: "Español" }, { id: "en-US", rotulo: "English" },
   ];
+  function normalizarSpotify(b) {
+    const x = b && typeof b === "object" ? b : {};
+    return {
+      conectado: x.conectado === true,
+      client_id: typeof x.client_id === "string" ? x.client_id : "",
+      // vem do Python (a pagina nao tem nenhum endereco escrito)
+      endereco_retorno: typeof x.endereco_retorno === "string" ? x.endereco_retorno : "",
+    };
+  }
   function normalizarEstado(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const e = b.elevenlabs && typeof b.elevenlabs === "object" ? b.elevenlabs : {};
@@ -2294,7 +2423,12 @@
       personalidade: typeof b.personalidade === "string" ? b.personalidade : "mordomo",
       personalidades: Array.isArray(b.personalidades) && b.personalidades.length
         ? b.personalidades.filter((p) => p && typeof p.id === "string" && typeof p.rotulo === "string")
-        : [{ id: "mordomo", rotulo: "Mordomo Jarvis (padrão)" }],
+        : [{ id: "mordomo", rotulo: "Mordomo Jarvis (padrão)", nome: "Jarvis" }],
+      cores_painel: typeof b.cores_painel === "string" ? b.cores_painel : "auto",
+      spotify: normalizarSpotify(b.spotify),
+      cores_paineis: Array.isArray(b.cores_paineis) && b.cores_paineis.length
+        ? b.cores_paineis.filter((c) => c && typeof c.id === "string" && typeof c.rotulo === "string")
+        : [{ id: "auto", rotulo: "Automática (a cor do visual)" }],
       visual: typeof b.visual === "string" ? b.visual : null,
       fonte_voz: b.fonte_voz === "elevenlabs" || (b.fonte_voz !== "google" && e.ativo === true) ? "elevenlabs" : "google",
       elevenlabs: {
@@ -2795,7 +2929,9 @@
     status: $("config-status"), salvar: $("config-salvar"), fechar: $("config-fechar"), x: $("config-x"),
     nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"),
     idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), personalidade: $("cfg-personalidade"),
-    eco: $("cfg-eco"), notaEleven: $("cfg-nota-eleven"),
+    eco: $("cfg-eco"), notaEleven: $("cfg-nota-eleven"), cores: $("cfg-cores"),
+    spEstado: $("cfg-sp-estado"), spId: $("cfg-sp-id"), spRetorno: $("cfg-sp-retorno"),
+    spConectar: $("cfg-sp-conectar"), spDesconectar: $("cfg-sp-desconectar"), spRes: $("cfg-sp-res"),
     visualNome: $("cfg-visual-nome"), escolherVisual: $("cfg-escolher-visual"),
     chaveFinal: $("cfg-chave-final"), chave: $("cfg-chave"), testar: $("cfg-testar"), chaveRes: $("cfg-chave-res"),
     criarChave: $("cfg-criar-chave"),
@@ -2807,7 +2943,7 @@
     elRes: $("cfg-el-res"),
     versao: $("cfg-versao"), pastaConfig: $("cfg-pasta-config"), pastaLogs: $("cfg-pasta-logs"), sobreRes: $("cfg-sobre-res"),
   };
-  const ABAS = ["geral", "permissoes", "chave", "elevenlabs", "sobre"];
+  const ABAS = ["geral", "permissoes", "chave", "elevenlabs", "spotify", "sobre"];
   const painel = { aba: "geral", voz: cfgEstado.voz, fonte: cfgEstado.fonte_voz, sujo: false, avisouSujo: false, abridor: null, vozesEl: [] };
   const testeCfg = criarTesteChave(cx.chave, cx.testar, cx.chaveRes, null);
   testeCfg.permitirSalva = () => cfgEstado.tem_chave;
@@ -2857,6 +2993,17 @@
     cx.pastaConfig.textContent = e.pasta_config;
     cx.pastaLogs.textContent = e.pasta_logs;
     cx.visualNome.textContent = nomeVisualAtual();
+    preencherSpotify();
+  }
+
+  function preencherSpotify() {
+    const sp = cfgEstado.spotify;
+    cx.spEstado.textContent = sp.conectado ? "conectado" : "desconectado";
+    cx.spEstado.classList.toggle("estado-ligado", sp.conectado);
+    cx.spRetorno.value = sp.endereco_retorno;
+    if (!cx.spId.value) cx.spId.value = sp.client_id;
+    cx.spConectar.textContent = sp.conectado ? "Conectar de novo" : "Conectar";
+    cx.spDesconectar.hidden = !sp.conectado;
   }
 
   function preencherPainel() {
@@ -2880,6 +3027,13 @@
     }));
     cx.personalidade.value = e.personalidades.some((p) => p.id === e.personalidade)
       ? e.personalidade : "mordomo";
+    cx.cores.replaceChildren(...e.cores_paineis.map((c) => {
+      const op = document.createElement("option");
+      op.value = c.id;
+      op.textContent = c.rotulo;
+      return op;
+    }));
+    cx.cores.value = e.cores_paineis.some((c) => c.id === e.cores_painel) ? e.cores_painel : "auto";
     painel.voz = montarVozes(cx.vozes, "cfg-voz", e.voz, (id) => {
       painel.voz = id;
       if (painel.fonte !== "google") definirFonte("google");
@@ -2922,10 +3076,12 @@
     painel.sujo = true;
     painel.avisouSujo = false;
   }
-  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.barulho, cx.eco, cx.chave, cx.elChave, cx.elVozId]) {
+  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.cores, cx.barulho, cx.eco, cx.chave, cx.elChave, cx.elVozId]) {
     no.addEventListener("input", marcarSujo);
     no.addEventListener("change", marcarSujo);
   }
+  // prévia: a cor muda na hora; só fica se salvar
+  cx.cores.addEventListener("change", () => aplicarCoresPainel(cx.cores.value));
 
   async function abrirConfiguracao(aba) {
     if (assistenteAberto()) return false;
@@ -3018,6 +3174,7 @@
     }
     pararAmostra();
     pararMicCfg();
+    aplicarCoresPainel(cfgEstado.cores_painel); // desfaz a prévia que não foi salva
     el.config.hidden = true;
     if (aoEscolherVisual === visualDaEngrenagem) aoEscolherVisual = null;
     testeCfg.limpar();
@@ -3219,18 +3376,20 @@
       idioma: cx.idioma.value || cfgEstado.idioma, ambiente_barulhento: cx.barulho.checked,
       personalidade: cx.personalidade.value || cfgEstado.personalidade,
       anti_eco: cx.eco.checked,
+      cores_painel: cx.cores.value || cfgEstado.cores_painel,
     };
     const novaFonte = eleven.salvar ? cfgEstado.fonte_voz : (painel.fonte || cfgEstado.fonte_voz);
     if (novaFonte !== cfgEstado.fonte_voz) prefs.fonte_voz = novaFonte;
     if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone
       || prefs.idioma !== cfgEstado.idioma || prefs.ambiente_barulhento !== cfgEstado.ambiente_barulhento
       || prefs.personalidade !== cfgEstado.personalidade || prefs.anti_eco !== cfgEstado.anti_eco
-      || "fonte_voz" in prefs) {
+      || prefs.cores_painel !== cfgEstado.cores_painel || "fonte_voz" in prefs) {
       r = await api("salvar_preferencias", prefs);
       if (!deuCerto(r)) { falhar("geral", mensagemDe(r, "Não consegui salvar as preferências.")); return; }
       avisoExtra = [avisoExtra, mensagemDe(r, "")].filter(Boolean).join(" ");
       Object.assign(cfgEstado, prefs);
       sincronizarRosto(cfgEstado.personalidade);
+      aplicarCoresPainel(cfgEstado.cores_painel);
       cfgEstado.elevenlabs.ativo = cfgEstado.fonte_voz === "elevenlabs" && cfgEstado.elevenlabs.configurado;
       mudou = true;
     }
@@ -3292,6 +3451,49 @@
   cx.elSim.addEventListener("click", () => { testarEleven(); });
   cx.elNao.addEventListener("click", () => { cx.elConfirmar.hidden = true; cx.elTestar.focus(); });
   cx.elDesligar.addEventListener("click", () => { desligarEleven(); });
+  // ---- Spotify (login no navegador; o token nunca vem para a pagina)
+  $("cfg-sp-painel").addEventListener("click", () => { api("abrir_link", "spotify_painel"); });
+  $("cfg-sp-copiar").addEventListener("click", async () => {
+    const texto = cx.spRetorno.value;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(texto);
+      ok = true;
+    } catch (erro) {
+      cx.spRetorno.focus();
+      cx.spRetorno.select();
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    }
+    mostrarResultado(cx.spRes, ok ? "ok" : "neutro", ok ? "Endereço copiado. Cole em Redirect URIs no app do Spotify." : "Selecionei o endereço: aperte Ctrl+C para copiar.");
+  });
+  cx.spId.addEventListener("input", () => mostrarResultado(cx.spRes, null, ""));
+  let conectandoSpotify = false;
+  async function conectarSpotify() {
+    if (conectandoSpotify) return;
+    const id = cx.spId.value.trim();
+    if (!/^[0-9a-fA-F]{32}$/.test(id)) {
+      mostrarResultado(cx.spRes, "erro", "Esse Client ID não parece certo. Ele tem 32 letras e números: copie da página do seu app no Spotify.");
+      cx.spId.focus();
+      return;
+    }
+    conectandoSpotify = true;
+    cx.spConectar.disabled = true;
+    mostrarResultado(cx.spRes, "neutro", "Abri o login do Spotify no navegador. Entre, clique em Agree e volte aqui…");
+    const r = await api("spotify_conectar", id);
+    conectandoSpotify = false;
+    cx.spConectar.disabled = false;
+    if (r && typeof r === "object" && r.spotify) cfgEstado.spotify = normalizarSpotify(r.spotify);
+    preencherSpotify();
+    mostrarResultado(cx.spRes, deuCerto(r) ? "ok" : "erro", mensagemDe(r, deuCerto(r) ? "Spotify conectado." : "Não consegui conectar o Spotify."));
+  }
+  async function desconectarSpotify() {
+    const r = await api("spotify_desconectar");
+    if (r && typeof r === "object" && r.spotify) cfgEstado.spotify = normalizarSpotify(r.spotify);
+    preencherSpotify();
+    mostrarResultado(cx.spRes, deuCerto(r) ? "ok" : "erro", mensagemDe(r, deuCerto(r) ? "Spotify desconectado." : "Não consegui desconectar."));
+  }
+  cx.spConectar.addEventListener("click", () => { conectarSpotify(); });
+  cx.spDesconectar.addEventListener("click", () => { desconectarSpotify(); });
   async function abrirLinkSobre(nome) {
     const r = await api("abrir_link", nome);
     mostrarResultado(cx.sobreRes, deuCerto(r) ? null : "erro", deuCerto(r) ? "" : mensagemDe(r, "Não consegui abrir."));
@@ -3407,7 +3609,8 @@
       const q2 = quem === "jarvis" || quem === "voce" ? quem : "sistema";
       const t = String(texto == null ? "" : texto).trim();
       if (!t) return;
-      conversa.push({ quem: q2, texto: t });
+      // guarda o nome de quem falou NA HORA (trocar de personagem nao renomeia falas antigas)
+      conversa.push({ quem: q2, texto: t, rotulo: rotuloQuem(q2) });
       if (q2 === "voce") sessao.falasVoce++;
       else if (q2 === "jarvis") sessao.falasJarvis++;
       renderSessao();
@@ -3505,6 +3708,7 @@
   renderFerramentas();
   // Abre direto no visual salvo (ou no PADRAO, a Galaxia Neural); a tela de escolha so abre
   // pelo botao "Trocar visual". CONFIG.primeiraVez fica so como informacao.
+  aplicarCoresPainel(cfgEstado.cores_painel);
   aplicarVisual(obterDef(CONFIG.visual || PADRAO));
   sincronizarRosto(cfgEstado.personalidade);
   window.jarvis.setState("idle");

@@ -381,9 +381,9 @@ def test_api_expoe_exatamente_os_metodos_do_contrato() -> None:
     api = _api()
     publicos = sorted(nome for nome in dir(api) if not nome.startswith("_"))
     assert publicos == sorted(METODOS_PUBLICOS)
-    assert (
-        len(METODOS_PUBLICOS) == 22
-    )  # 18 + testar_som (E) + abrir_novidades e aviso_versao (B) + olhar_tela (D)
+    # 18 + testar_som (E) + abrir_novidades e aviso_versao (B) + olhar_tela (D)
+    # + spotify_conectar e spotify_desconectar (1.0.3)
+    assert len(METODOS_PUBLICOS) == 24
     assert all(nome.startswith("_") for nome in vars(api))
 
 

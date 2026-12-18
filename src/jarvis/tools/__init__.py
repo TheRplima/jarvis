@@ -24,6 +24,7 @@ from jarvis.tools.lembrete_tools import LembreteTools
 from jarvis.tools.media_tools import MediaTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
+from jarvis.tools.spotify_tools import SpotifyTools
 from jarvis.tools.system_tools import SystemTools
 from jarvis.tools.tela_tools import TelaTools
 from jarvis.tools.web_tools import WebTools
@@ -132,6 +133,7 @@ class ToolRegistry:
             OfficeTools(self._guard),
             self._lembretes,
             MediaTools(),
+            SpotifyTools(),
             TelaTools(),
         )
 

@@ -101,6 +101,11 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         # dia a dia: som do computador (volume e musica)
         "change_volume": (CHAVE_DIA_A_DIA, True),
         "control_media": (CHAVE_DIA_A_DIA, True),
+        # dia a dia: Spotify (so funciona depois de conectar na aba Spotify)
+        "spotify_play": (CHAVE_DIA_A_DIA, True),
+        "spotify_control": (CHAVE_DIA_A_DIA, True),
+        "spotify_now_playing": (CHAVE_DIA_A_DIA, True),
+        "spotify_add_to_queue": (CHAVE_DIA_A_DIA, True),
         # tela (so quando o senhor pede; nada e gravado)
         "look_at_screen": (CHAVE_TELA, True),
     }
@@ -135,6 +140,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "remove_note": "apagar anotações",
         "change_volume": "mudar o volume do computador",
         "control_media": "controlar a música",
+        "spotify_play": "tocar músicas no Spotify",
+        "spotify_control": "controlar o Spotify",
+        "spotify_now_playing": "ver o que toca no Spotify",
+        "spotify_add_to_queue": "pôr músicas na fila do Spotify",
         "look_at_screen": "olhar a tela",
     }
 )
@@ -182,7 +191,8 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         ),
         CHAVE_DIA_A_DIA: (
             "Lembretes, anotações e som",
-            "Cria lembretes e timers, guarda anotações e controla o volume e a música.",
+            "Cria lembretes e timers, guarda anotações e controla o volume e a música "
+            "(e o Spotify, se você conectar).",
         ),
         CHAVE_TELA: (
             "Olhar a tela",

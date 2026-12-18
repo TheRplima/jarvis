@@ -33,6 +33,7 @@ from jarvis import (
     idiomas,
     mudo,
     personalidades,
+    spotify,
     verificacao,
     vozes,
 )
@@ -54,11 +55,19 @@ LINKS: Mapping[str, str] = types.MappingProxyType(
         "elevenlabs": "https://elevenlabs.io",
         "repositorio": "https://github.com/mateusmirandaia/jarvis",
         "instagram": "https://www.instagram.com/mateusmirandaia.ia/",
+        "spotify_painel": "https://developer.spotify.com/dashboard",
     }
 )
 # Hosts aceitos por abrir_link (segunda trava: mesmo que LINKS fosse trocado).
 HOSTS_LINKS: frozenset[str] = frozenset(
-    {"aistudio.google.com", "elevenlabs.io", "github.com", "www.instagram.com"}
+    {
+        "aistudio.google.com",
+        "elevenlabs.io",
+        "github.com",
+        "www.instagram.com",
+        "developer.spotify.com",
+        "accounts.spotify.com",  # so o login do Spotify, montado pelo Python
+    }
 )
 PASTAS: tuple[str, ...] = ("pasta_config", "pasta_logs")
 
@@ -84,6 +93,8 @@ METODOS_PUBLICOS: tuple[str, ...] = (
     "salvar_permissoes",
     "salvar_preferencias",
     "salvar_visual",
+    "spotify_conectar",
+    "spotify_desconectar",
     "testar_chave",
     "testar_som",
 )
@@ -107,6 +118,8 @@ MSG_FONE = "Opção de fone inválida."
 MSG_IDIOMA = "Escolha um dos idiomas da lista."
 MSG_BARULHO = "Opção de ambiente barulhento inválida."
 MSG_PERSONALIDADE = "Escolha uma das personalidades da lista."
+MSG_CORES = "Escolha uma das cores do painel da lista."
+MSG_SPOTIFY_OCUPADO = "Já tem um login do Spotify aberto no navegador. Termine aquele primeiro."
 MSG_ANTI_ECO = "Opção de anti-eco inválida."
 MSG_FONTE = "Escolha a voz do Google ou a voz do ElevenLabs."
 MSG_FONTE_SEM_EL = "Configure a voz do ElevenLabs na aba Voz personalizada antes de ligá-la."
@@ -188,6 +201,15 @@ def _texto(valor: object) -> str:
     return valor.strip() if isinstance(valor, str) else ""
 
 
+def _estado_spotify() -> dict[str, Any]:
+    cred = spotify.credenciais_salvas()
+    return {
+        "conectado": cred.conectado,
+        "client_id": cred.client_id,  # publico (nao e segredo); o refresh token nunca sai
+        "endereco_retorno": spotify.ENDERECO_RETORNO,
+    }
+
+
 def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> dict[str, Any]:
     """Resumo da configuracao para a pagina (``JARVIS_CONFIG.config`` e ``estado_config()``).
 
@@ -213,6 +235,11 @@ def estado_config(settings: Settings, prefs: dict[str, Any] | None = None) -> di
         "anti_eco": settings.anti_eco,
         "personalidade": settings.personalidade,
         "personalidades": personalidades.lista_para_janela(),
+        # cores dos paineis (so da janela; "auto" segue a cor do visual)
+        "cores_painel": preferencias.cores_do_painel(prefs),
+        "cores_paineis": preferencias.lista_cores_para_janela(),
+        # Spotify (opcional): nunca manda o token para a pagina, so se esta conectado.
+        "spotify": _estado_spotify(),
         "visual": visual,
         # "google" | "elevenlabs": qual voz o Jarvis usa agora (escolha da engrenagem).
         "fonte_voz": "elevenlabs" if settings.uses_elevenlabs else "google",
@@ -288,6 +315,7 @@ class ApiJs:
         self._mudo_do_teste = False
         self._versao_nova: atualizacao.VersaoNova | None = None
         self._versao_iniciada = False
+        self._login_spotify = threading.Lock()  # um login do Spotify por vez
 
     def _ligar(
         self, *, controlador: Controlador | None = None, janela: _Janela | None = None
@@ -434,7 +462,7 @@ class ApiJs:
     # ----------------------------------------------------------- preferencias
     @_seguro(_falha)
     def salvar_preferencias(self, dados: object) -> dict[str, Any]:
-        """Salva ``{nome, voz, fone, idioma, personalidade, ambiente_barulhento, anti_eco, ...}``.
+        """Salva ``{nome, voz, fone, idioma, personalidade, cores_painel, ...}``.
 
         ``fonte_voz`` ("google" | "elevenlabs") escolhe qual voz o Jarvis usa sem apagar a
         chave do ElevenLabs: com "google", ele fala com a voz do Google escolhida aqui.
@@ -473,6 +501,10 @@ class ApiJs:
             if not personalidades.personalidade_valida(dados["personalidade"]):
                 return {"ok": False, "mensagem": MSG_PERSONALIDADE}
             alteracoes[preferencias.CHAVE_PERSONALIDADE] = dados["personalidade"]
+        if "cores_painel" in dados:
+            if not preferencias.cores_validas(dados["cores_painel"]):
+                return {"ok": False, "mensagem": MSG_CORES}
+            alteracoes[preferencias.CHAVE_CORES] = dados["cores_painel"]
         if "fonte_voz" in dados:
             fonte = dados["fonte_voz"]
             if fonte not in preferencias.FONTES_VOZ:
@@ -655,6 +687,35 @@ class ApiJs:
             "mensagem": "Voltei para a voz do Google. A chave do ElevenLabs continua no .env "
             "do projeto: para religar, escolha a voz do ElevenLabs em Geral.",
         }
+
+    # ----------------------------------------------------------------- Spotify
+    @_seguro(_falha)
+    def spotify_conectar(self, client_id: object) -> dict[str, Any]:
+        """Abre o login do Spotify no navegador e espera a volta (ate 3 minutos).
+
+        ``{ok, mensagem, spotify}``. O Client ID e conferido antes de abrir qualquer coisa.
+        """
+        texto = _texto(client_id)
+        if not spotify.client_id_valido(texto):
+            return {"ok": False, "mensagem": spotify.MSG_CLIENT_ID}
+        if not self._login_spotify.acquire(blocking=False):
+            return {"ok": False, "mensagem": MSG_SPOTIFY_OCUPADO}
+        try:
+            ok, mensagem = spotify.conectar(
+                texto, self._abrir_url, transporte=self._transporte_http
+            )
+        finally:
+            self._login_spotify.release()
+        return {"ok": ok, "mensagem": mensagem, "spotify": _estado_spotify()}
+
+    @_seguro(_falha)
+    def spotify_desconectar(self) -> dict[str, Any]:
+        """Apaga o acesso ao Spotify (o Client ID fica, para reconectar com um clique)."""
+        cred = spotify.credenciais_salvas()
+        if not spotify.salvar_credenciais(cred.client_id or None, None):
+            return {"ok": False, "mensagem": MSG_SALVAR_FALHOU}
+        logger.info("Spotify desconectado")
+        return {"ok": True, "mensagem": "Spotify desconectado.", "spotify": _estado_spotify()}
 
     # ------------------------------------------------------------ versao nova
     def _verificar_versao(self, avisar: Callable[[str], None]) -> None:

@@ -749,14 +749,78 @@ def test_personalidade_na_engrenagem(abrir: Any, pastas: dict[str, Path]) -> Non
     m.pg.click("#config-salvar")
     assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
     assert m.carregar().personalidade == "oxente"
-    # o rosto da Oxente IA vira o visual e "Trocar visual" some
+    # o Cão Caramelo (rosto da Oxente IA) vira o visual e "Trocar visual" some
     assert m.ate("document.getElementById('btn-trocar').hidden === true", 4000)
-    assert m.ate("document.getElementById('nome-visual').textContent === 'Oxente IA'", 4000)
+    assert m.ate("document.getElementById('nome-visual').textContent === 'Cão Caramelo'", 4000)
+    assert m.ate("document.getElementById('nome-visual').classList.contains('personagem')", 4000)
+    assert m.ate("document.querySelector('#linha-min .rotulo').textContent === 'Caramelo'", 4000)
     # volta para o mordomo (o painel continua aberto): botao volta e o rosto sai
     m.pg.select_option("#cfg-personalidade", "mordomo")
     m.pg.click("#config-salvar")
     assert m.ate("document.getElementById('btn-trocar').hidden === false", 8000)
-    assert m.ate("document.getElementById('nome-visual').textContent !== 'Oxente IA'", 4000)
+    assert m.ate("document.getElementById('nome-visual').textContent !== 'Cão Caramelo'", 4000)
+    assert m.ate("!document.getElementById('nome-visual').classList.contains('personagem')", 4000)
+    _sem_erros(m)
+
+
+def test_cores_do_painel_na_engrenagem(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Engrenagem > Geral: as cores do painel mudam na hora (prévia) e ficam ao salvar."""
+    _configurar(pastas)
+    m = abrir()
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-geral")
+    assert m.pg.eval_on_selector("#cfg-cores", "s => s.value") == "auto"
+    m.pg.select_option("#cfg-cores", "rubi")
+    assert m.ate("document.body.dataset.paleta === 'rubi'", 3000)
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    from jarvis.ui import preferencias as prefs_mod
+
+    assert prefs_mod.carregar()["cores_painel"] == "rubi"
+    # volta para automática: o painel segue a cor do visual de novo
+    m.pg.select_option("#cfg-cores", "auto")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    assert m.ate("document.body.dataset.paleta !== 'rubi'", 3000)
+    _sem_erros(m)
+
+
+def test_aba_spotify_explica_e_valida(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Engrenagem > Spotify: Premium, passo a passo, endereco de retorno e Client ID validado."""
+    _configurar(pastas)
+    m = abrir()
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-spotify")
+    assert m.ate("!document.getElementById('cfg-painel-spotify').hidden", 3000)
+    texto = m.pg.inner_text("#cfg-painel-spotify")
+    assert "Spotify Premium" in texto and "Client ID" in texto and "Redirect URIs" in texto
+    assert m.pg.input_value("#cfg-sp-retorno") == "http://127.0.0.1:8765/callback"
+    assert m.pg.inner_text("#cfg-sp-estado") == "desconectado"
+    assert m.pg.eval_on_selector("#cfg-sp-desconectar", "b => b.hidden") is True
+    m.pg.fill("#cfg-sp-id", "isso-nao-e-um-client-id")
+    m.pg.click("#cfg-sp-conectar")
+    assert m.ate("document.getElementById('cfg-sp-res').classList.contains('erro')", 3000)
+    _sem_erros(m)
+
+
+def test_trocar_personagem_nao_renomeia_falas_antigas(abrir: Any, pastas: dict[str, Path]) -> None:
+    """Cada fala guarda o nome de quem falou na hora (Caramelo, depois Jarvis)."""
+    _configurar(pastas, personalidade="oxente")
+    m = abrir()
+    m.pg.evaluate("window.jarvis.addLine('jarvis', 'Oxente, meu consagrado!')")
+    m.pg.click("#btn-config")
+    m.pg.click("#cfg-aba-geral")
+    m.pg.select_option("#cfg-personalidade", "mordomo")
+    m.pg.click("#config-salvar")
+    assert m.ate("document.getElementById('config-status').classList.contains('ok')", 8000)
+    m.pg.evaluate("window.jarvis.addLine('jarvis', 'Pois nao, senhor.')")
+    falas = m.pg.eval_on_selector_all(
+        "#lista-conversa li",
+        "ns => ns.map(n => [n.querySelector('.quem').textContent, n.lastChild.textContent])",
+    )
+    rotulo = {texto: quem for quem, texto in falas}
+    assert rotulo["Oxente, meu consagrado!"] == "Caramelo"
+    assert rotulo["Pois nao, senhor."] == "Jarvis"
     _sem_erros(m)
 
 

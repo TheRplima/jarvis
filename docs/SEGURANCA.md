@@ -146,6 +146,24 @@ executaria **qualquer** função que a página pedisse, por isso:
   autorização dela.
 - "Jarvis" é só um apelido; o projeto não é afiliado à Marvel, à Disney nem ao Google.
 
+## 11. Spotify (opcional)
+
+- Login OAuth com **PKCE**: não existe *client secret* no computador. O Client ID é público.
+- O retorno do login é um servidorzinho que só escuta em `127.0.0.1` (o próprio computador),
+  só no caminho `/callback`, só durante o login (até 3 minutos) e só aceita a resposta com o
+  `state` aleatório criado pelo Jarvis (comparação em tempo constante). Ele não grava a URL no
+  log (ela tem o código de login).
+- Escopos mínimos: ver o player, ver os aparelhos e controlar o player. Nada de playlists,
+  biblioteca, perfil ou pagamento.
+- O *refresh token* fica no `.env` do usuário (mesmas regras das outras chaves: escrita
+  atômica, valor só com caracteres seguros, nunca no log; o filtro do log apaga o valor exato).
+  O *access token* fica só na memória. A página da engrenagem nunca recebe o token: só
+  "conectado" ou não.
+- Os links que a janela pode abrir continuam numa lista fechada: entraram só
+  `developer.spotify.com` (o painel) e `accounts.spotify.com` (o login, montado pelo Python).
+- As ferramentas do Spotify obedecem à permissão **Lembretes, anotações e som** e só falam com
+  a API do Spotify (e, sem aparelho ativo, abrem o app do Spotify pelo protocolo `spotify:`).
+
 ## Regras das ferramentas
 
 Correção de segurança de 25/11/2026. Código em `src/jarvis/tools/` e

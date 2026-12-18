@@ -15,6 +15,7 @@ Regras:
 
 from __future__ import annotations
 
+import io
 import logging
 import os
 import re
@@ -30,8 +31,18 @@ GEMINI_API_KEY = "GEMINI_API_KEY"
 ELEVENLABS_API_KEY = "ELEVENLABS_API_KEY"
 ELEVENLABS_VOICE_ID = "ELEVENLABS_VOICE_ID"
 ELEVENLABS_MODEL = "ELEVENLABS_MODEL"
+# Spotify (opcional): o Client ID e publico; o refresh token e segredo (vem do login).
+SPOTIFY_CLIENT_ID = "SPOTIFY_CLIENT_ID"
+SPOTIFY_REFRESH_TOKEN = "SPOTIFY_REFRESH_TOKEN"  # noqa: S105 - nome da variavel, nao o valor
 CHAVES_PERMITIDAS: frozenset[str] = frozenset(
-    {GEMINI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_MODEL}
+    {
+        GEMINI_API_KEY,
+        ELEVENLABS_API_KEY,
+        ELEVENLABS_VOICE_ID,
+        ELEVENLABS_MODEL,
+        SPOTIFY_CLIENT_ID,
+        SPOTIFY_REFRESH_TOKEN,
+    }
 )
 
 _VALOR_SEGURO = re.compile(r"[A-Za-z0-9_.:\-]{1,256}")
@@ -137,6 +148,25 @@ def ler_texto_env(arquivo: Path) -> str:
         return dados.decode("utf-8-sig")
     except UnicodeDecodeError:
         return dados.decode("cp1252", errors="replace")
+
+
+def ler_env_usuario(caminho: Path | None = None) -> dict[str, str]:
+    """Variaveis do ``.env`` do usuario (``{}`` se nao existir ou nao der para ler).
+
+    Usado para o que so a janela grava (como o acesso ao Spotify): nunca le o ``.env`` do
+    projeto nem o ambiente.
+    """
+    from dotenv import dotenv_values
+
+    arquivo = caminho or caminho_env_usuario()
+    try:
+        if not arquivo.exists():
+            return {}
+        valores = dotenv_values(stream=io.StringIO(ler_texto_env(arquivo)))
+    except (OSError, UnicodeError, ValueError):
+        logger.warning("nao consegui ler o .env do usuario", exc_info=True)
+        return {}
+    return {k: v for k, v in valores.items() if isinstance(k, str) and isinstance(v, str)}
 
 
 def _ler_linhas(arquivo: Path) -> list[str]:
