@@ -39,6 +39,7 @@ from typing import Any, ClassVar, TypeVar
 
 from send2trash import send2trash
 
+from jarvis.desfazer import PilhaDesfazer, pilha_padrao
 from jarvis.os_integration import windows
 from jarvis.tools.security import (
     EXECUTABLE_EXTENSIONS,
@@ -214,6 +215,7 @@ class FileTools:
         confirm: Callable[[str, str], bool] | None = None,
         confirm_timeout_s: float | None = None,
         abrir: Callable[[Path], bool] | None = None,
+        desfazer: PilhaDesfazer | None = None,
     ) -> None:
         """Cria as ferramentas de arquivo.
 
@@ -225,8 +227,10 @@ class FileTools:
                 "Nao"). Deve ser MENOR que o tempo maximo da ferramenta. None = sem prazo.
             abrir: abre um arquivo no programa padrao e diz se abriu (injetavel em testes).
                 None usa o ``os.startfile`` do Windows (em outros sistemas, nao abre).
+            desfazer: pilha do "desfaz isso"; None usa a do programa.
         """
         self._guard = guard
+        self._desfazer = desfazer or pilha_padrao()
         self._abrir = abrir
         self._confirm = confirm
         self._confirm_timeout_s = confirm_timeout_s
@@ -253,6 +257,31 @@ class FileTools:
             return acao()
         finally:
             self._lock.release()
+
+    def _remover_pastas_criadas(self, novas: list[Path]) -> str:
+        """Desfaz create_folder: tira as pastas que ele criou, so se continuam VAZIAS."""
+
+        def remover() -> str:
+            alvo = novas[0]
+            if not alvo.exists():
+                return f"A pasta {alvo.name} ja nao existe."
+            if self._guard.is_protected(alvo):
+                return MSG_PROTEGIDO
+            tiradas = 0
+            for pasta in novas:
+                try:
+                    if pasta.is_symlink() or not pasta.is_dir() or any(pasta.iterdir()):
+                        break
+                    pasta.rmdir()
+                    tiradas += 1
+                except OSError:
+                    break
+            if tiradas == 0:
+                return f"Nao tirei a pasta {alvo.name}: ela ja tem coisas dentro."
+            logger.info("desfeito: pasta %s removida", alvo)
+            return f"Pronto: tirei a pasta {alvo.name} que eu tinha criado."
+
+        return self._alterando(remover)
 
     # ------------------------------------------------------------------ checagens
     def _origem_bloqueada(self, source: Path) -> str | None:
@@ -325,8 +354,16 @@ class FileTools:
         def criar() -> str:
             if target.exists():
                 return f"Ja existe: {target}"
+            # Pastas que vao nascer agora (a ultima e as intermediarias), da mais funda a raiz.
+            novas = [target, *[p for p in target.parents if not p.exists()]]
             target.mkdir(parents=True)
             logger.info("pasta criada: %s", target)
+            self._desfazer.registrar(
+                f"criei a pasta {target.name}",
+                "create_folder",
+                {"caminho": str(target)},
+                lambda: self._remover_pastas_criadas(novas),
+            )
             return f"Pasta criada: {target}"
 
         return self._alterando(criar)
@@ -445,6 +482,13 @@ class FileTools:
                 return bloqueio
             shutil.move(str(source), str(dest))
             logger.info("movido: %s -> %s", source, dest)
+            de_volta, ida = str(source), str(dest)
+            self._desfazer.registrar(
+                f"movi {source.name} para {dest.parent.name or dest}",
+                "move_or_rename",
+                {"origem": ida, "destino": de_volta},
+                lambda: self.move_or_rename(ida, de_volta),
+            )
             return f"Movido para: {dest}"
 
         return self._alterando(mover)

@@ -33,7 +33,7 @@ from jarvis.errors import (
     marcar_dispositivo,
     tipo_de_queda,
 )
-from jarvis.persona import build_system_prompt
+from jarvis.persona import build_system_prompt, memoria_do_registro
 from jarvis.tools import permissoes as regras
 from jarvis.tools import tela_tools
 
@@ -290,6 +290,7 @@ class LiveAssistant:
             self.settings.user_name,
             self.settings.idioma,
             self.settings.personalidade,
+            memoria_do_registro(self.registry),
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)

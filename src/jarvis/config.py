@@ -232,6 +232,9 @@ class Settings:
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
+    # Vault do Obsidian da memoria de longo prazo (JARVIS_VAULT); vazio = vault aberto no
+    # Obsidian (veja jarvis.memoria).
+    vault_memoria: str = ""
     # Voz opcional do ElevenLabs: com chave + voz preenchidas, o Jarvis fala com ela.
     elevenlabs_api_key: str = field(default="", repr=False)
     elevenlabs_voice_id: str = ""
@@ -347,6 +350,7 @@ class Settings:
             live_model=fontes.valor("GEMINI_LIVE_MODEL", cls.live_model),
             voice=voz,
             user_name=nome,
+            vault_memoria=fontes.valor("JARVIS_VAULT"),
             idioma=idioma,
             ambiente_barulhento=barulho,
             anti_eco=anti_eco,

@@ -147,7 +147,8 @@ def test_ferramenta_liga_pelo_nome_falado() -> None:
     ha = HAFalso()
     tools = CasaTools(_cliente(ha))
     assert tools.casa_controlar("ligar", "Luz da Sala") == "Feito: luz da sala ligado."
-    assert ha.pedidos[0][1] == "/api/services/light/turn_on"
+    # antes de ligar, le o estado (para poder desfazer); depois liga
+    assert ha.pedidos[-1][1] == "/api/services/light/turn_on"
 
 
 def test_ferramenta_nome_parcial_e_ambiguo() -> None:
@@ -157,7 +158,9 @@ def test_ferramenta_nome_parcial_e_ambiguo() -> None:
     assert "Feito" in tools.casa_controlar("desligar", "quarto")
     assert "Qual deles" in tools.casa_controlar("desligar", "luz")
     assert "Não conheço" in tools.casa_controlar("desligar", "geladeira")
-    assert len(ha.pedidos) == 1
+    assert [p for p in ha.pedidos if p[0] == "POST"] == [
+        ("POST", "/api/services/light/turn_off", {"entity_id": "light.quarto"})
+    ]
 
 
 def test_ferramenta_estado_listar_e_acao_invalida() -> None:

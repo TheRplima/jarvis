@@ -4,11 +4,12 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
      "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
-     "dia_a_dia": bool, "tela": bool, "nexus": bool, "casa": bool}
+     "dia_a_dia": bool, "tela": bool, "nexus": bool, "casa": bool, "memoria": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
-- So ``current_time`` e sempre liberada.
+- So ``current_time`` e ``desfazer`` sao sempre liberadas (a acao de volta do ``desfazer``
+  confere a permissao dela na hora).
 - Ferramenta que nao esta no mapa ``EXIGENCIAS`` fica bloqueada (lista fechada).
 - ``outros_drives`` e um modificador aplicado no caminho (``PathGuard``), nao uma ferramenta.
 
@@ -35,6 +36,7 @@ CHAVE_DIA_A_DIA = "dia_a_dia"
 CHAVE_TELA = "tela"
 CHAVE_NEXUS = "nexus"
 CHAVE_CASA = "casa"
+CHAVE_MEMORIA = "memoria"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
@@ -47,6 +49,7 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_TELA,
     CHAVE_NEXUS,
     CHAVE_CASA,
+    CHAVE_MEMORIA,
 )
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
@@ -61,6 +64,7 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_TELA: False,
         CHAVE_NEXUS: False,
         CHAVE_CASA: False,
+        CHAVE_MEMORIA: False,
     }
 )
 
@@ -73,6 +77,8 @@ _EXCLUIR = (CHAVE_ARQUIVOS, "ler_gravar_excluir")
 EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
     {
         "current_time": None,
+        # desfazer: sempre liberado; a acao de VOLTA confere a permissao dela na hora
+        "desfazer": None,
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
@@ -122,6 +128,10 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "nexus_consultar": (CHAVE_NEXUS, True),
         # casa: liga/desliga aparelhos da lista fechada do Home Assistant
         "casa_controlar": (CHAVE_CASA, True),
+        # memoria de longo prazo no vault do Obsidian (vai para a IA do Google em toda conversa)
+        "memoria_lembrar": (CHAVE_MEMORIA, True),
+        "memoria_consultar": (CHAVE_MEMORIA, True),
+        "memoria_esquecer": (CHAVE_MEMORIA, True),
     }
 )
 
@@ -164,6 +174,10 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "look_at_screen": "olhar a tela",
         "nexus_consultar": "consultar o Nexus",
         "casa_controlar": "controlar a casa",
+        "desfazer": "desfazer a última ação",
+        "memoria_lembrar": "guardar fatos na memória",
+        "memoria_consultar": "consultar a memória",
+        "memoria_esquecer": "esquecer fatos da memória",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -226,6 +240,11 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "Controlar a casa",
             "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. "
             "Fechadura, alarme e portão nunca.",
+        ),
+        CHAVE_MEMORIA: (
+            "Memória de longo prazo",
+            "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas "
+            "conversas. Esses fatos vão para a IA do Google.",
         ),
     }
 )

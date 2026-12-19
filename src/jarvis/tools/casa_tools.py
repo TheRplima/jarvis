@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from jarvis.casa import ClienteCasa, ErroCasa, normalizar_nome
+from jarvis.desfazer import PilhaDesfazer, pilha_padrao
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +45,18 @@ class CasaTools:
 
     TOOL_NAMES: tuple[str, ...] = (NOME,)
 
-    def __init__(self, cliente: ClienteCasa | None = None) -> None:
+    def __init__(
+        self, cliente: ClienteCasa | None = None, desfazer: PilhaDesfazer | None = None
+    ) -> None:
         self._cliente = cliente or ClienteCasa()
+        self._desfazer = desfazer or pilha_padrao()
+
+    def _estado_antes(self, entidade: str) -> str:
+        """Estado antes de ligar/desligar ("on"/"off"); "" se nao deu para saber."""
+        try:
+            return self._cliente.estado(entidade).estado
+        except ErroCasa:
+            return ""
 
     def _achar(self, dispositivo: str, aparelhos: dict[str, str]) -> tuple[str, str] | str:
         alvo = normalizar_nome(dispositivo)
@@ -86,8 +97,18 @@ class CasaTools:
             if pedido == "estado":
                 atual = self._cliente.estado(entidade)
                 return f"{nome.capitalize()}: {_estado_falado(atual.estado)}."
+            antes = self._estado_antes(entidade)
             self._cliente.acionar(entidade, pedido)
         except ErroCasa as erro:
             return str(erro)
         logger.info("casa_controlar %s: %s", pedido, entidade)
+        # So da para desfazer se o aparelho mudou de verdade (estava no contrario).
+        volta = {"on": "ligar", "off": "desligar"}.get(antes, "")
+        if volta and volta != pedido:
+            self._desfazer.registrar(
+                f"{'liguei' if pedido == 'ligar' else 'desliguei'} {nome}",
+                "casa_controlar",
+                {"acao": volta, "dispositivo": nome},
+                lambda: self.casa_controlar(volta, nome),
+            )
         return f"Feito: {nome} {'ligado' if pedido == 'ligar' else 'desligado'}."
