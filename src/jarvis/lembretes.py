@@ -43,6 +43,7 @@ VERSAO = 1
 
 MAX_ATIVOS = 20
 MAX_TEXTO = 120
+MAX_CONTEUDO = 4_000  # texto de fora resumido pelo modelo (acao agendada de leitura)
 MIN_SEGUNDOS = 10
 MAX_SEGUNDOS = 48 * 60 * 60  # "amanha as 15h" pode passar de 24 h
 MAX_ARQUIVO_BYTES = 256_000
@@ -80,6 +81,10 @@ class Aviso:
     fala: str
     lembretes: tuple[Lembrete, ...]
     atrasado: bool = False
+    # Acao agendada que trouxe conteudo de fora (pagina, arquivo, Nexus): o modelo resume
+    # esse texto ao senhor. ``tela``: a foto da tela ja esta na caixa para ir junto.
+    conteudo: str = ""
+    tela: bool = False
 
 
 OuvinteAviso = Callable[[Aviso], None]
@@ -385,13 +390,16 @@ class Agenda:
                 _chamar_ouvinte(ouvinte, aviso)
         return avisos
 
-    def anunciar(self, fala: str) -> None:
-        """Aviso avulso (ex.: acao agendada na casa que acabou de rodar): notificacao do Windows
-        e fala pelo assistente de voz, como um lembrete vencido."""
-        texto = limpar_texto(fala)
+    def anunciar(self, fala: str, conteudo: str = "", tela: bool = False) -> None:
+        """Aviso avulso (ex.: acao agendada que acabou de rodar): notificacao do Windows e fala
+        pelo assistente de voz, como um lembrete vencido. Texto comprido e cortado."""
+        bruto = " ".join(str(fala or "").split())
+        if len(bruto) > MAX_TEXTO:
+            bruto = bruto[: MAX_TEXTO - 1].rstrip() + "…"
+        texto = limpar_texto(bruto)
         if not texto:
             return
-        aviso = Aviso(texto, ())
+        aviso = Aviso(texto, (), conteudo=str(conteudo or "")[:MAX_CONTEUDO], tela=bool(tela))
         with self._trava:
             ouvintes = list(self._ouvintes)
             if not ouvintes:

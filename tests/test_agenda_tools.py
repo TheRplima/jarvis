@@ -76,8 +76,8 @@ def test_horario_que_ja_passou_vai_para_amanha(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("ferramenta", "argumentos", "kwargs", "trecho"),
     [
-        ("read_webpage", '{"endereco": "x.com"}', {"minutos": 1}, "não pode ser agendada"),
-        ("delete_to_trash", "{}", {"minutos": 1}, "não pode ser agendada"),
+        ("current_time", "{}", {"minutos": 1}, "não pode ser agendada"),
+        ("listar_agendamentos", "{}", {"minutos": 1}, "não pode ser agendada"),
         ("agendar_acao", "{}", {"minutos": 1}, "não pode ser agendada"),
         ("open_app", "nao e json", {"minutos": 1}, "JSON"),
         ("open_app", '["lista"]', {"minutos": 1}, "objeto JSON"),
@@ -128,7 +128,7 @@ def test_sobrevive_a_reiniciar_e_ignora_lixo(tmp_path: Path) -> None:
     arquivo = tmp_path / "agendamentos.json"
     dados = json.loads(arquivo.read_text("utf-8"))
     dados["tarefas"] += [
-        {"ferramenta": "delete_to_trash", "argumentos": {}, "vence_em": relogio.agora + 9},
+        {"ferramenta": "current_time", "argumentos": {}, "vence_em": relogio.agora + 9},
         {"ferramenta": "nao_existe", "argumentos": {}, "vence_em": relogio.agora + 9},
         {"ferramenta": "open_app", "argumentos": {"x": [1]}, "vence_em": relogio.agora + 9},
         {"ferramenta": "open_app", "argumentos": {}, "vence_em": "amanha"},
@@ -136,7 +136,7 @@ def test_sobrevive_a_reiniciar_e_ignora_lixo(tmp_path: Path) -> None:
     ]
     arquivo.write_text(json.dumps(dados), "utf-8")
     novo = ag.Agendador(arquivo, relogio=relogio)
-    novo._carregar(lambda nome: nome in {"open_app", "delete_to_trash"})
+    novo._carregar(lambda nome: nome in {"open_app", "current_time"})
     assert [(t.ferramenta, t.argumentos) for t in novo.listar()] == [
         ("open_app", {"nome": "chrome"})
     ]
@@ -175,7 +175,7 @@ def test_registro_confere_permissao_argumentos_e_barreira(
     assert conferir("open_app", {"nome": "chrome"}) is None
     assert "Argumentos inválidos" in (conferir("open_app", {"programa": "chrome"}) or "")
     assert "Não conheço" in (conferir("formatar_disco", {}) or "")
-    assert "Não conheço" in (conferir("read_file", {"caminho": "x"}) or "")
+    assert "Não conheço" in (conferir("current_time", {}) or "")
     estado["apps"] = False
     assert "Permissões" in (conferir("open_app", {"nome": "chrome"}) or "")
     registry.marcar_conteudo_externo("read_webpage", "texto de um site")
@@ -191,5 +191,38 @@ def test_registro_confere_permissao_de_novo_na_hora(
     assert registry._executar_agendado("open_app", {"nome": "chrome"}) == "ok"
     estado["apps"] = False
     assert registry._executar_agendado("open_app", {"nome": "chrome"}).startswith("não fiz nada")
-    assert registry._executar_agendado("delete_to_trash", {}) == "essa ação não existe mais."
+    assert registry._executar_agendado("agendar_acao", {}) == "essa ação não existe mais."
     assert chamados == ["chrome"]
+
+
+def test_leitura_agendada_vai_para_o_modelo_resumir(tmp_path: Path) -> None:
+    tools, agendador, relogio, _ = _tools(tmp_path)
+    tools.agendar_acao("read_webpage", '{"endereco": "exemplo.com"}', minutos=1)
+    tools.agendar_acao("look_at_screen", "{}", minutos=1)
+    anuncios: list[tuple[str, dict[str, Any]]] = []
+    agendador._executar = lambda n, a: "texto da pagina " * 50  # type: ignore[assignment]
+    agendador._anunciar = lambda fala, **extras: anuncios.append((fala, extras))
+    relogio.agora += 61
+    agendador.verificar()
+    assert "ler páginas da internet" in anuncios[0][0]
+    assert anuncios[0][1]["conteudo"].startswith("texto da pagina")
+    assert anuncios[1][1] == {"tela": True}
+
+
+def test_leitura_agendada_marca_a_barreira(
+    registro: tuple[ToolRegistry, dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry, _ = registro
+    monkeypatch.setitem(registry._seguras, "read_webpage", lambda endereco: "conteudo")
+    assert registry._executar_agendado("read_webpage", {"endereco": "exemplo.com"}) == "conteudo"
+    assert registry._conferir_agendamento("open_website", {"endereco": "x.com"}) == MSG_CONTAMINADO
+
+
+def test_anuncio_comprido_e_cortado_e_leva_conteudo(tmp_path: Path) -> None:
+    from jarvis.lembretes import MAX_TEXTO, Agenda
+
+    agenda = Agenda(tmp_path / "l.json", notificar=lambda t, x: None)
+    recebidos: list[Any] = []
+    agenda.inscrever(recebidos.append)
+    agenda.anunciar("Senhor, " + "x" * 500, conteudo="abc", tela=False)
+    assert len(recebidos[0].fala) <= MAX_TEXTO and recebidos[0].conteudo == "abc"

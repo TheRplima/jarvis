@@ -6,8 +6,11 @@ nome da ferramenta, os argumentos (JSON) e o prazo. Na hora, o Jarvis executa e 
 
 Regras de seguranca:
 
-- So ferramentas da lista fechada, menos as que trazem conteudo de fora (paginas, arquivos,
-  tela, Nexus), as que apagam e as proprias de agenda (``NAO_AGENDAVEIS``).
+- Qualquer ferramenta da lista fechada, menos as proprias de agenda e ``current_time``
+  (``NAO_AGENDAVEIS``). Apagar continua pedindo confirmacao na janela, na hora.
+- Ferramenta que traz conteudo de fora (pagina, arquivo, tela, Nexus): na hora, o resultado vai
+  ao modelo como CONTEUDO DE FORA para resumir ao senhor, e a conversa fica marcada pela
+  barreira (internet e casa bloqueadas ate o senhor falar de novo).
 - Ao AGENDAR: a ferramenta precisa estar liberada nas permissoes, os argumentos precisam servir
   nela e a barreira de conteudo externo vale como se fosse executar agora (texto de site ou
   arquivo nao agenda nada sozinho).
@@ -46,19 +49,16 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
     {
         *NOMES_DAS_FERRAMENTAS,
         "current_time",
-        "set_reminder",
-        "delete_to_trash",
-        "read_webpage",
-        "search_web_results",
-        "read_file",
-        "look_at_screen",
-        "nexus_consultar",
     }
+)
+# Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).
+LEITURAS: frozenset[str] = frozenset(
+    {"read_webpage", "search_web_results", "read_file", "look_at_screen", "nexus_consultar"}
 )
 
 Conferir = Callable[[str, dict[str, Any]], str | None]
 Executar = Callable[[str, dict[str, Any]], str]
-Anunciar = Callable[[str], None]
+Anunciar = Callable[..., None]
 
 
 class AgendamentoInvalido(ValueError):
@@ -137,6 +137,12 @@ def calcular_vencimento(
     if mins > MAX_DIAS * 24 * 60:
         raise AgendamentoInvalido(f"Só agendo até {MAX_DIAS} dias à frente.")
     return agora + max(mins * 60, 3.0)
+
+
+def _nome_amigavel(ferramenta: str) -> str:
+    from jarvis.tools.permissoes import NOMES_AMIGAVEIS
+
+    return NOMES_AMIGAVEIS.get(ferramenta, "fazer a ação")
 
 
 def _resumo(texto: object) -> str:
@@ -279,8 +285,8 @@ class Agendador:
             if agora - tarefa.vence_em > ATRASO_MAX_S:
                 quando = datetime.fromtimestamp(tarefa.vence_em).strftime("%d/%m às %H:%M")
                 fala = (
-                    f"Senhor, não executei {tarefa.ferramenta} agendado para {quando}: o Jarvis "
-                    "estava fechado na hora."
+                    f"Senhor, não consegui {_nome_amigavel(tarefa.ferramenta)} como estava "
+                    f"agendado para {quando}: o Jarvis estava fechado na hora."
                 )
                 logger.info("agendamento perdido (atrasado): %s", tarefa.ferramenta)
             elif executar is None:
@@ -292,9 +298,22 @@ class Agendador:
                     logger.exception("agendamento falhou: %s", tarefa.ferramenta)
                     resultado = "não consegui executar."
                 logger.info("agendamento executado: %s", tarefa.ferramenta)
-                fala = (
-                    f"Senhor, fiz o que estava agendado ({tarefa.ferramenta}): {_resumo(resultado)}"
-                )
+                if tarefa.ferramenta in LEITURAS:
+                    fala = (
+                        f"terminou a ação agendada pelo senhor: {_nome_amigavel(tarefa.ferramenta)}"
+                    )
+                    extras: dict[str, Any] = (
+                        {"tela": True}
+                        if tarefa.ferramenta == "look_at_screen"
+                        else {"conteudo": str(resultado)}
+                    )
+                    if anunciar is not None:
+                        try:
+                            anunciar(fala, **extras)
+                        except Exception:  # noqa: BLE001
+                            logger.warning("nao consegui anunciar o agendamento", exc_info=True)
+                    continue
+                fala = f"Senhor, ação agendada: {_resumo(resultado)}"
             if anunciar is not None:
                 try:
                     anunciar(fala)

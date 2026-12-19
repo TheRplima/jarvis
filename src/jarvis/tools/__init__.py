@@ -212,13 +212,16 @@ class ToolRegistry:
             inspect.signature(self._originais[nome]).bind(**argumentos)
         except TypeError:
             return "não fiz nada: os argumentos não servem mais."
-        return funcao(**argumentos)
+        resultado = funcao(**argumentos)
+        # Leitura agendada (pagina, arquivo, tela, Nexus): a conversa fica marcada pela barreira.
+        self._guarda_externo.registrar_resultado(nome, resultado)
+        return resultado
 
     def iniciar_agendamentos(self) -> None:
         """Liga o relogio das acoes agendadas a este registro (chamado pelo assistente de voz)."""
         agenda_tools.agendador_padrao().conectar(
             self._executar_agendado,
-            lambda fala: self.agenda.anunciar(fala),
+            lambda fala, **extras: self.agenda.anunciar(fala, **extras),
             lambda nome: nome in self._seguras and nome not in agenda_tools.NAO_AGENDAVEIS,
         )
 

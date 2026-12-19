@@ -27,9 +27,10 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 - **Ações agendadas (qualquer ação)**: "daqui 10 minutos abra o site X", "desligue o ventilador
   em 1 minuto", "amanhã às 07:30 acenda a luz do quarto e toque a música Y" — o Jarvis executa
   sozinho na hora e avisa em voz (`agendar_acao`, `listar_agendamentos`, `cancelar_agendamento`).
-  Vale para as ferramentas da lista fechada, menos as que leem conteúdo de fora e a de apagar. Ao
-  agendar: permissão, argumentos e barreira de conteúdo externo conferidos; na hora: permissão
-  conferida de novo. Ficam em `agendamentos.json` (sobrevivem a reiniciar); o que venceu com o
+  Vale para todas as ferramentas da lista fechada. Leituras agendadas (página, arquivo, tela,
+  Nexus) vão ao modelo como conteúdo de fora para ele resumir, e marcam a barreira; apagar
+  continua pedindo confirmação na hora. Ao agendar: permissão, argumentos e barreira de conteúdo
+  externo conferidos; na hora: permissão conferida de novo. Ficam em `agendamentos.json` (sobrevivem a reiniciar); o que venceu com o
   Jarvis fechado há mais de 10 min não roda, só é avisado. Até 20 ações, 7 dias à frente.
 - **Palavra de ativação** (opção na engrenagem, desligada por padrão): com ela ligada, o
   microfone fica aberto, mas o áudio só sai do PC depois que um detector local (openWakeWord,
