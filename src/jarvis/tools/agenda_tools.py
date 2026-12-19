@@ -54,7 +54,14 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
 )
 # Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).
 LEITURAS: frozenset[str] = frozenset(
-    {"read_webpage", "search_web_results", "read_file", "look_at_screen", "nexus_consultar"}
+    {
+        "read_webpage",
+        "search_web_results",
+        "read_file",
+        "look_at_screen",
+        "look_through_camera",
+        "nexus_consultar",
+    }
 )
 
 Conferir = Callable[[str, dict[str, Any]], str | None]
@@ -305,7 +312,7 @@ class Agendador:
                     )
                     extras: dict[str, Any] = (
                         {"tela": True}
-                        if tarefa.ferramenta == "look_at_screen"
+                        if tarefa.ferramenta in ("look_at_screen", "look_through_camera")
                         else {"conteudo": str(resultado)}
                     )
                     if anunciar is not None:

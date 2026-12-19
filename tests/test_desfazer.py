@@ -271,6 +271,7 @@ TUDO = {
     "outros_drives": True,
     "dia_a_dia": True,
     "tela": True,
+    "camera": True,
     "nexus": True,
     "casa": True,
 }

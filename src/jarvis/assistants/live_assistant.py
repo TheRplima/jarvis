@@ -34,8 +34,8 @@ from jarvis.errors import (
     tipo_de_queda,
 )
 from jarvis.persona import build_system_prompt, memoria_do_registro
+from jarvis.tools import camera_tools, tela_tools
 from jarvis.tools import permissoes as regras
-from jarvis.tools import tela_tools
 
 if TYPE_CHECKING:
     from jarvis.config import Settings
@@ -111,6 +111,11 @@ PEDIDO_TELA_BOTAO = (
 )
 MSG_TELA_SEM_CONEXAO = "O Jarvis ainda está conectando. Espere um instante e clique de novo."
 MSG_TELA_FALHA_ENVIO = "Não consegui mandar a imagem da tela. Tente de novo daqui a pouco."
+# Ferramentas que deixam uma foto na caixa: nome -> (resultado "foto pronta", frase de falha).
+_FERRAMENTAS_DE_IMAGEM: dict[str, tuple[str, str]] = {
+    tela_tools.NOME: (tela_tools.MSG_ENVIADA, tela_tools.MSG_FALHA_ENVIO),
+    camera_tools.NOME: (camera_tools.MSG_ENVIADA, camera_tools.MSG_FALHA_ENVIO),
+}
 # Renovacao da sessao: o Google encerra cada conexao Live por volta de 10 min (manda GoAway
 # antes) e fecha por inatividade depois de ~2 min sem nada do cliente. Nos dois casos o Jarvis
 # reconecta EM SILENCIO com o handle de retomada (a conversa continua de onde parou).
@@ -1115,9 +1120,10 @@ class LiveAssistant:
                 except Exception as error:  # noqa: BLE001 - toda acao pedida recebe resposta
                     logger.exception("falha inesperada ao executar %s", name)
                     result = friendly_message(error)
-                if name == tela_tools.NOME and result == tela_tools.MSG_ENVIADA:
+                imagem = _FERRAMENTAS_DE_IMAGEM.get(name)
+                if imagem is not None and result == imagem[0]:
                     if not await self._enviar_imagem_da_tela(session):
-                        result = tela_tools.MSG_FALHA_ENVIO
+                        result = imagem[1]
             _print_safe(_linha_de_acao(name, call.args, result))
             responses.append(
                 types.FunctionResponse(
@@ -1133,7 +1139,7 @@ class LiveAssistant:
             logger.exception("nao consegui devolver o resultado da acao")
 
     async def _enviar_imagem_da_tela(self, session: Any) -> bool:
-        """Manda a foto que ``look_at_screen`` deixou na caixa (uma vez) e solta a imagem.
+        """Manda a foto que a tela ou a camera deixou na caixa (uma vez) e solta a imagem.
 
         Usa ``send_realtime_input(video=Blob)``: e o canal do Live para imagens/quadros de
         video, e o modelo esta parado esperando a resposta da ferramenta. Devolve False se nao

@@ -10,6 +10,14 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Olhar pela câmera (webcam)**: nova ferramenta `look_through_camera` e permissão **Olhar
+  pela câmera** (desligada por padrão). "O que é isso que estou segurando?", "tem alguém na
+  sala?": o Jarvis abre a webcam, tira UMA foto (JPEG, só na memória), fecha a câmera e manda
+  a foto ao Gemini Live junto com a resposta, como no olhar a tela. A janela mostra "olhando
+  pela câmera…"; limite de 1 foto a cada 3 s e 6 por minuto. Não reconhece pessoas pelo rosto
+  (descreve quem aparece). Precisa do extra `pip install -e .[camera]` (OpenCV);
+  `JARVIS_CAMERA` escolhe outra webcam (0, 1, …). Pode ser agendada ("daqui a 1 hora olha se
+  tem alguém na sala").
 - **Desfazer**: nova ferramenta `desfazer` ("desfaz isso", "volta como estava"). O Jarvis faz a
   ação na hora e guarda como voltar atrás (últimas 10 ações, por até 30 minutos): volume,
   mudo, pausar/tocar, mover/renomear, criar pasta (só se continuar vazia), ligar/desligar

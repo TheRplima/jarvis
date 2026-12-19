@@ -683,7 +683,7 @@
       <path d="M1.2 8S3.7 3.2 8 3.2 14.8 8 14.8 8 12.3 12.8 8 12.8 1.2 8 1.2 8Z"></path>
       <circle cx="8" cy="8" r="2.1"></circle>
     </svg>
-    <span>olhando a tela…</span>
+    <span id="aviso-tela-texto">olhando a tela…</span>
   </span>
   <button id="btn-tela" type="button" aria-label="Olhar a minha tela (só quando você clica)" title="Olhar a minha tela">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
@@ -2342,7 +2342,7 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "nexus", "casa", "memoria"];
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria"];
   const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
@@ -2366,6 +2366,7 @@
       { id: "outros_drives", rotulo: "Outros discos", descricao: "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas." },
       { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música (e o Spotify, se você conectar)." },
       { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
+      { id: "camera", rotulo: "Olhar pela câmera", descricao: "Tira uma foto pela webcam só quando você pede, para ver um objeto ou quem está no ambiente. Nada é gravado; a foto vai para a IA do Google." },
       { id: "nexus", rotulo: "Consultar o Nexus", descricao: "Lê o resumo de treino, alimentação e sono do Nexus (só leitura). As respostas vão para a IA do Google." },
       { id: "casa", rotulo: "Controlar a casa", descricao: "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. Fechadura, alarme e portão nunca." },
       { id: "memoria", rotulo: "Memória de longo prazo", descricao: "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas conversas. Esses fatos vão para a IA do Google." },
@@ -3536,9 +3537,10 @@
   const AVISO_TELA_MIN_MS = 1500;
   let avisoTelaDesde = 0;
   let timerAvisoTela = 0;
-  function mostrarOlhandoTela(ativo) {
+  function mostrarOlhandoTela(ativo, texto) {
     clearTimeout(timerAvisoTela);
     if (ativo) {
+      $("aviso-tela-texto").textContent = typeof texto === "string" && texto ? texto : "olhando a tela…";
       avisoTelaDesde = performance.now();
       avisoTela.hidden = false;
       document.body.classList.add("olhando-tela");
@@ -3689,8 +3691,8 @@
       }
     },
     // Aviso "olhando a tela…" (o Python manda true ao comecar a captura e false ao terminar).
-    olhandoTela(ativo) {
-      mostrarOlhandoTela(ativo === true);
+    olhandoTela(ativo, texto) {
+      mostrarOlhandoTela(ativo === true, texto);
     },
     // A chave do Google parou de funcionar: faixa no topo com "Atualizar chave".
     avisoChave(mensagem) {

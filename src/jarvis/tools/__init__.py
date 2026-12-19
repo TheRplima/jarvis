@@ -22,6 +22,7 @@ from jarvis.memoria import Memoria, localizar_vault
 from jarvis.tools import agenda_tools, permissoes
 from jarvis.tools.agenda_tools import AgendaTools
 from jarvis.tools.app_tools import AppTools
+from jarvis.tools.camera_tools import CameraTools
 from jarvis.tools.casa_tools import CasaTools
 from jarvis.tools.conteudo_externo import GuardaConteudoExterno
 from jarvis.tools.desfazer_tools import DesfazerTools
@@ -166,6 +167,7 @@ class ToolRegistry:
             MediaTools(),
             SpotifyTools(),
             TelaTools(),
+            CameraTools(),
             NexusTools(),
             CasaTools(),
             AgendaTools(self._conferir_agendamento),

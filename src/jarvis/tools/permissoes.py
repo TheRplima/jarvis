@@ -4,7 +4,7 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
      "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
-     "dia_a_dia": bool, "tela": bool, "nexus": bool, "casa": bool, "memoria": bool}
+     "dia_a_dia": bool, "tela": bool, "camera": bool, "nexus": bool, "casa": bool, "memoria": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
@@ -34,6 +34,7 @@ CHAVE_EMAIL = "email"
 CHAVE_OUTROS_DRIVES = "outros_drives"
 CHAVE_DIA_A_DIA = "dia_a_dia"
 CHAVE_TELA = "tela"
+CHAVE_CAMERA = "camera"
 CHAVE_NEXUS = "nexus"
 CHAVE_CASA = "casa"
 CHAVE_MEMORIA = "memoria"
@@ -47,6 +48,7 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_OUTROS_DRIVES,
     CHAVE_DIA_A_DIA,
     CHAVE_TELA,
+    CHAVE_CAMERA,
     CHAVE_NEXUS,
     CHAVE_CASA,
     CHAVE_MEMORIA,
@@ -62,6 +64,7 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_OUTROS_DRIVES: False,
         CHAVE_DIA_A_DIA: False,
         CHAVE_TELA: False,
+        CHAVE_CAMERA: False,
         CHAVE_NEXUS: False,
         CHAVE_CASA: False,
         CHAVE_MEMORIA: False,
@@ -124,6 +127,8 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "spotify_add_to_queue": (CHAVE_DIA_A_DIA, True),
         # tela (so quando o senhor pede; nada e gravado)
         "look_at_screen": (CHAVE_TELA, True),
+        # camera (webcam): uma foto so quando o senhor pede; nada e gravado
+        "look_through_camera": (CHAVE_CAMERA, True),
         # Nexus: le a projecao de saude (so leitura; os dados vao para a IA do Google)
         "nexus_consultar": (CHAVE_NEXUS, True),
         # casa: liga/desliga aparelhos da lista fechada do Home Assistant
@@ -172,6 +177,7 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "spotify_now_playing": "ver o que toca no Spotify",
         "spotify_add_to_queue": "pôr músicas na fila do Spotify",
         "look_at_screen": "olhar a tela",
+        "look_through_camera": "olhar pela câmera",
         "nexus_consultar": "consultar o Nexus",
         "casa_controlar": "controlar a casa",
         "desfazer": "desfazer a última ação",
@@ -230,6 +236,11 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         CHAVE_TELA: (
             "Olhar a tela",
             "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado.",
+        ),
+        CHAVE_CAMERA: (
+            "Olhar pela câmera",
+            "Tira uma foto pela webcam só quando você pede, para ver um objeto ou quem está no "
+            "ambiente. Nada é gravado; a foto vai para a IA do Google.",
         ),
         CHAVE_NEXUS: (
             "Consultar o Nexus",
