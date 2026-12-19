@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
+from jarvis import camera
 from jarvis.config import Settings
-from jarvis.tools import ToolRegistry
+from jarvis.tools import ToolRegistry, tela_tools
 from jarvis.tools import agenda_tools as ag
 from jarvis.tools.conteudo_externo import MSG_CONTAMINADO
 
@@ -200,13 +201,27 @@ def test_leitura_agendada_vai_para_o_modelo_resumir(tmp_path: Path) -> None:
     tools.agendar_acao("read_webpage", '{"endereco": "exemplo.com"}', minutos=1)
     tools.agendar_acao("look_at_screen", "{}", minutos=1)
     anuncios: list[tuple[str, dict[str, Any]]] = []
-    agendador._executar = lambda n, a: "texto da pagina " * 50  # type: ignore[assignment]
+    agendador._executar = lambda n, a: (  # type: ignore[assignment]
+        tela_tools.MSG_ENVIADA if n == "look_at_screen" else "texto da pagina " * 50
+    )
     agendador._anunciar = lambda fala, **extras: anuncios.append((fala, extras))
     relogio.agora += 61
     agendador.verificar()
     assert "ler páginas da internet" in anuncios[0][0]
     assert anuncios[0][1]["conteudo"].startswith("texto da pagina")
     assert anuncios[1][1] == {"tela": True}
+
+
+def test_foto_agendada_que_falhou_avisa_a_falha(tmp_path: Path) -> None:
+    tools, agendador, relogio, _ = _tools(tmp_path)
+    tools.agendar_acao("look_through_camera", "{}", minutos=1)
+    tools.agendar_acao("look_at_screen", "{}", minutos=1)
+    anuncios: list[tuple[str, dict[str, Any]]] = []
+    agendador._executar = lambda n, a: camera.MSG_SEM_CAMERA  # type: ignore[assignment]
+    agendador._anunciar = lambda fala, **extras: anuncios.append((fala, extras))
+    relogio.agora += 61
+    agendador.verificar()
+    assert [extras for _, extras in anuncios] == [{"conteudo": camera.MSG_SEM_CAMERA}] * 2
 
 
 def test_leitura_agendada_marca_a_barreira(
