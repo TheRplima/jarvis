@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from google import genai
 from google.genai import errors, types
 
-from jarvis.persona import build_system_prompt
+from jarvis.persona import build_system_prompt, memoria_do_registro
 
 if TYPE_CHECKING:
     from google.genai.chats import Chat
@@ -49,6 +49,7 @@ class TextAssistant:
                 settings.user_name,
                 settings.idioma,
                 settings.personalidade,
+                memoria_do_registro(registry),
             ),
             tools=list(registry.functions),  # a SDK chama a funcao e devolve a resposta final
         )

@@ -358,6 +358,7 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "tela": False,
         "nexus": False,
         "casa": False,
+        "memoria": False,
     }
     _sem_erros(m)
     m.fechar()

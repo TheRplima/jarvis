@@ -55,6 +55,14 @@ MSG_CASA_CONTAMINADO = (
     "tela) e só ligo ou desligo aparelhos quando o senhor pedir de novo com a própria voz."
 )
 
+# Acoes que GRAVAM algo que volta em toda conversa (memoria): tambem recusadas depois de
+# conteudo de fora, senao um texto de site ficaria gravado como "fato" do senhor.
+ACOES_PERSISTENTES: frozenset[str] = frozenset({"memoria_lembrar", "memoria_esquecer"})
+MSG_MEMORIA_CONTAMINADO = (
+    "Por segurança, não mexi na memória: acabei de ler conteúdo de fora (site, arquivo ou tela) "
+    "e só guardo ou esqueço fatos quando o senhor pedir de novo com a própria voz."
+)
+
 _LINK = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 MAX_LINKS = 200
 CARENCIA_S = 1.5
@@ -95,6 +103,12 @@ class GuardaConteudoExterno:
 
     def bloqueio(self, nome: str, kwargs: Mapping[str, Any]) -> str | None:
         """Frase de recusa se a ferramenta nao pode rodar agora; None se pode."""
+        if nome in ACOES_PERSISTENTES:
+            with self._trava:
+                if not self._contaminado:
+                    return None
+            logger.warning("memoria recusada depois de conteudo externo: %s", nome)
+            return MSG_MEMORIA_CONTAMINADO
         fisicas = ACOES_FISICAS.get(nome)
         if fisicas is not None:
             acao = str(kwargs.get("acao", "")).strip().lower()

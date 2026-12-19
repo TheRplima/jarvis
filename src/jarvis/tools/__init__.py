@@ -18,14 +18,17 @@ from typing import Any
 from jarvis.config import Settings
 from jarvis.errors import safe_tool
 from jarvis.logging_setup import registrar_segredos
+from jarvis.memoria import Memoria, localizar_vault
 from jarvis.tools import agenda_tools, permissoes
 from jarvis.tools.agenda_tools import AgendaTools
 from jarvis.tools.app_tools import AppTools
 from jarvis.tools.casa_tools import CasaTools
 from jarvis.tools.conteudo_externo import GuardaConteudoExterno
+from jarvis.tools.desfazer_tools import DesfazerTools
 from jarvis.tools.file_tools import FileTools
 from jarvis.tools.lembrete_tools import LembreteTools
 from jarvis.tools.media_tools import MediaTools
+from jarvis.tools.memoria_tools import MemoriaTools
 from jarvis.tools.nexus_tools import NexusTools
 from jarvis.tools.office_tools import OfficeTools
 from jarvis.tools.security import PathGuard
@@ -148,6 +151,7 @@ class ToolRegistry:
             outros_drives=self._outros_drives,
         )
         self._apps = AppTools()
+        self._memoria = Memoria(lambda: localizar_vault(settings.vault_memoria))
         self._lembretes = LembreteTools()
         files = FileTools(
             self._guard, confirm=confirm, confirm_timeout_s=confirm_timeout_for(settings)
@@ -165,6 +169,8 @@ class ToolRegistry:
             NexusTools(),
             CasaTools(),
             AgendaTools(self._conferir_agendamento),
+            DesfazerTools(self._conferir_desfazer),
+            MemoriaTools(self._memoria),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}
@@ -200,6 +206,12 @@ class ToolRegistry:
         except TypeError:
             return f"Argumentos inválidos para {nome}. Confira os nomes dos argumentos."
         return None
+
+    def _conferir_desfazer(self, nome: str, argumentos: Mapping[str, Any]) -> str | None:
+        """A acao de volta pode rodar agora? Mesmas portas da acao normal."""
+        if not permissoes.permitido(nome, self.permissoes()):
+            return permissoes.mensagem_bloqueio(nome)
+        return self._guarda_externo.bloqueio(nome, argumentos)
 
     def _executar_agendado(self, nome: str, argumentos: dict[str, Any]) -> str:
         """Executa uma acao agendada (permissoes conferidas de novo agora)."""
@@ -276,6 +288,16 @@ class ToolRegistry:
     def agenda(self) -> Any:
         """Agenda de lembretes do programa (liga o relogio dos lembretes na primeira vez)."""
         return self._lembretes.agenda
+
+    def memoria_para_prompt(self) -> str:
+        """Fatos da memoria para a instrucao de sistema ("" se a permissao esta desligada)."""
+        if not permissoes.permitido("memoria_consultar", self.permissoes()):
+            return ""
+        try:
+            return self._memoria.para_prompt()
+        except Exception:  # noqa: BLE001 - memoria nunca impede a conversa de comecar
+            logger.warning("memoria: nao consegui montar o bloco do prompt", exc_info=True)
+            return ""
 
     @property
     def app_names(self) -> list[str]:

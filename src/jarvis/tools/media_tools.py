@@ -25,6 +25,7 @@ import sys
 import threading
 from collections.abc import Callable
 
+from jarvis.desfazer import PilhaDesfazer, pilha_padrao
 from jarvis.os_integration import teclas_midia
 from jarvis.tools.security import normalize
 
@@ -85,17 +86,24 @@ class MediaTools:
 
     TOOL_NAMES: tuple[str, ...] = ("change_volume", "control_media")
 
-    def __init__(self, enviar: Enviador | None = None, windows: bool | None = None) -> None:
+    def __init__(
+        self,
+        enviar: Enviador | None = None,
+        windows: bool | None = None,
+        desfazer: PilhaDesfazer | None = None,
+    ) -> None:
         """Cria as ferramentas.
 
         Args:
             enviar: funcao (tecla, vezes) que aperta a tecla; None usa
                 ``teclas_midia.pressionar`` (Windows). Os testes passam um falso.
             windows: forca o sistema (testes); None olha ``sys.platform``.
+            desfazer: pilha do "desfaz isso"; None usa a do programa.
         """
         self._enviar = enviar or teclas_midia.pressionar
         self._windows = (sys.platform == "win32") if windows is None else windows
         self._trava = threading.Lock()
+        self._desfazer = desfazer or pilha_padrao()
 
     def change_volume(self, acao: str, quantidade: int = QUANTIDADE_PADRAO) -> str:
         """Muda o volume do SOM DO COMPUTADOR (alto-falante/fone), como as teclas de volume.
@@ -119,6 +127,12 @@ class MediaTools:
             with self._trava:
                 self._enviar(teclas_midia.VK_VOLUME_MUTE, 1)
             logger.info("volume: mudo alternado")
+            self._desfazer.registrar(
+                "alternei o mudo do som",
+                "change_volume",
+                {"acao": "mudo"},
+                lambda: self.change_volume("mudo"),
+            )
             return (
                 "Pronto: alternei o mudo do som do computador (se estava com som, ficou mudo; "
                 "se estava mudo, voltou)."
@@ -142,6 +156,16 @@ class MediaTools:
             self._enviar(tecla, toques)
         verbo = "aumentei" if nome == "aumentar" else "abaixei"
         logger.info("volume: %s ~%d%%", nome, toques * PASSO_VOLUME)
+        # Volta aproximada: o mesmo numero de toques ao contrario (no limite 0 ou 100 o
+        # Windows ignora toques a mais, entao a volta pode passar do ponto de antes).
+        contrario = "diminuir" if nome == "aumentar" else "aumentar"
+        pontos = toques * PASSO_VOLUME
+        self._desfazer.registrar(
+            f"{verbo} o volume em cerca de {pontos}%",
+            "change_volume",
+            {"acao": contrario, "quantidade": pontos},
+            lambda: self.change_volume(contrario, pontos),
+        )
         return f"Pronto: {verbo} o volume do computador em cerca de {toques * PASSO_VOLUME}%."
 
     def control_media(self, acao: str) -> str:
@@ -163,6 +187,12 @@ class MediaTools:
             self._enviar(_TECLA_MIDIA[nome], 1)
         logger.info("musica: %s", nome)
         if nome == "pausar_tocar":
+            self._desfazer.registrar(
+                "apertei pausar/tocar",
+                "control_media",
+                {"acao": "pausar_tocar"},
+                lambda: self.control_media("pausar_tocar"),
+            )
             return (
                 "Pronto: apertei pausar/tocar (se estava tocando, pausou; se estava pausado, "
                 "continuou)."

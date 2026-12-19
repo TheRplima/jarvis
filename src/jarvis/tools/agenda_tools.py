@@ -49,6 +49,7 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
     {
         *NOMES_DAS_FERRAMENTAS,
         "current_time",
+        "desfazer",
     }
 )
 # Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).
@@ -400,9 +401,17 @@ class AgendaTools:
             tarefa = self._agendador().criar(nome, args, vence)
         except AgendamentoInvalido as erro:
             return str(erro)
+        from jarvis.desfazer import pilha_padrao
         from jarvis.lembretes import descrever_quando
 
         logger.info("agendado: %s para %s", nome, datetime.fromtimestamp(vence).isoformat())
+        ident = tarefa.id
+        pilha_padrao().registrar(
+            f"agendei {nome}",
+            "cancelar_agendamento",
+            {"numero": ident},
+            lambda: self._desmarcar(ident),
+        )
         return (
             f"Agendado (número {tarefa.id}): {nome} {descrever_quando(vence, agora)}. Vou fazer "
             "sozinho e aviso quando fizer."
@@ -422,6 +431,12 @@ class AgendaTools:
             for t in tarefas
         ]
         return "Ações agendadas: " + "; ".join(partes) + "."
+
+    def _desmarcar(self, ident: int) -> str:
+        """Desfaz agendar_acao: tira so aquele agendamento (se ainda nao rodou)."""
+        if not self._agendador().cancelar(ident):
+            return "Essa ação agendada já rodou ou foi cancelada."
+        return "Pronto: desmarquei a ação agendada."
 
     def cancelar_agendamento(self, numero: int = 0) -> str:
         """Cancela uma acao agendada pelo numero (veja listar_agendamentos). 0 = todas.

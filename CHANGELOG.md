@@ -10,6 +10,20 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Desfazer**: nova ferramenta `desfazer` ("desfaz isso", "volta como estava"). O Jarvis faz a
+  ação na hora e guarda como voltar atrás (últimas 10 ações, por até 30 minutos): volume,
+  mudo, pausar/tocar, mover/renomear, criar pasta (só se continuar vazia), ligar/desligar
+  aparelho da casa, lembrete, anotação, ação agendada e memória. A ação de volta confere a
+  permissão atual e a barreira de conteúdo externo (desfazer não mexe na casa depois de ler um
+  site). Apagar continua sem desfazer (o arquivo fica na Lixeira). Ideia vinda do projeto Ultron.
+- **Memória de longo prazo (vault do Obsidian)**: ferramentas `memoria_lembrar`,
+  `memoria_consultar` e `memoria_esquecer` e permissão **Memória de longo prazo** (desligada por
+  padrão). Os fatos ficam em `Profissional/Desenvolvimento/Jarvis/Memória.md` do vault
+  (`JARVIS_VAULT` no `.env` ou o vault aberto no Obsidian), só por acréscimo: esquecer acrescenta
+  uma linha `revogado`, nada é apagado. Recusa senhas, chaves, tokens e cartões; saúde fica no
+  Nexus. Os fatos entram na instrução de sistema a cada conexão (vão para a IA do Google).
+  Depois de ler site, arquivo ou tela, guardar e esquecer ficam bloqueados até o senhor falar de
+  novo.
 - **Nexus (só leitura)**: nova ferramenta `nexus_consultar` e permissão **Consultar o Nexus**
   (desligada por padrão). O Jarvis lê a projeção de saúde do Nexus (`GET /health/projection` no
   gateway do OpenClaw, só no próprio computador, token próprio cifrado no `.env` do usuário) e

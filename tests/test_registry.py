@@ -57,6 +57,10 @@ EXPECTED_NAMES = [
     "agendar_acao",
     "listar_agendamentos",
     "cancelar_agendamento",
+    "desfazer",
+    "memoria_lembrar",
+    "memoria_consultar",
+    "memoria_esquecer",
 ]
 
 
