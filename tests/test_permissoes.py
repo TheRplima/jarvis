@@ -79,6 +79,9 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "look_at_screen": ("tela", True),
     "nexus_consultar": ("nexus", True),
     "casa_controlar": ("casa", True),
+    "agendar_acao": ("dia_a_dia", True),
+    "listar_agendamentos": ("dia_a_dia", True),
+    "cancelar_agendamento": ("dia_a_dia", True),
 }
 
 

@@ -99,6 +99,10 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "delete_to_trash": _EXCLUIR,
         # dia a dia: lembretes, timers e anotacoes do proprio Jarvis
         "set_reminder": (CHAVE_DIA_A_DIA, True),
+        # acoes agendadas (cada acao confere a permissao dela ao agendar e na hora)
+        "agendar_acao": (CHAVE_DIA_A_DIA, True),
+        "listar_agendamentos": (CHAVE_DIA_A_DIA, True),
+        "cancelar_agendamento": (CHAVE_DIA_A_DIA, True),
         "list_reminders": (CHAVE_DIA_A_DIA, True),
         "cancel_reminder": (CHAVE_DIA_A_DIA, True),
         "add_note": (CHAVE_DIA_A_DIA, True),
@@ -143,6 +147,9 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "write_word_document": "criar documentos do Word",
         "delete_to_trash": "mandar arquivos para a Lixeira",
         "set_reminder": "criar lembretes e timers",
+        "agendar_acao": "agendar ações",
+        "listar_agendamentos": "ver as ações agendadas",
+        "cancelar_agendamento": "cancelar ações agendadas",
         "list_reminders": "ver os lembretes",
         "cancel_reminder": "cancelar lembretes",
         "add_note": "fazer anotações",

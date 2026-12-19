@@ -54,6 +54,9 @@ EXPECTED_NAMES = [
     "look_at_screen",
     "nexus_consultar",
     "casa_controlar",
+    "agendar_acao",
+    "listar_agendamentos",
+    "cancelar_agendamento",
 ]
 
 

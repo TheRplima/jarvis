@@ -9,6 +9,7 @@ Antes de rodar, cada acao confere as permissoes ATUAIS (lidas na hora da chamada
 from __future__ import annotations
 
 import functools
+import inspect
 import logging
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -17,7 +18,8 @@ from typing import Any
 from jarvis.config import Settings
 from jarvis.errors import safe_tool
 from jarvis.logging_setup import registrar_segredos
-from jarvis.tools import permissoes
+from jarvis.tools import agenda_tools, permissoes
+from jarvis.tools.agenda_tools import AgendaTools
 from jarvis.tools.app_tools import AppTools
 from jarvis.tools.casa_tools import CasaTools
 from jarvis.tools.conteudo_externo import GuardaConteudoExterno
@@ -161,23 +163,64 @@ class ToolRegistry:
             SpotifyTools(),
             TelaTools(),
             NexusTools(),
-            CasaTools(
-                permitido=lambda: permissoes.permitido("casa_controlar", self.permissoes()),
-                anunciar=lambda fala: self.agenda.anunciar(fala),
-            ),
+            CasaTools(),
+            AgendaTools(self._conferir_agendamento),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}
+        # Para acoes agendadas: a funcao crua (conferir argumentos) e a protegida por safe_tool.
+        self._originais: dict[str, Callable[..., str]] = {}
+        self._seguras: dict[str, Callable[..., str]] = {}
         for provider in providers:
             for name in provider.TOOL_NAMES:
                 if name in self._tools:
                     raise ValueError(f"ferramenta duplicada: {name}")
+                self._originais[name] = getattr(provider, name)
+                self._seguras[name] = safe_tool(getattr(provider, name))
                 self._tools[name] = _com_permissao(
                     name,
                     _com_guarda(name, safe_tool(getattr(provider, name)), self._guarda_externo),
                     self._permissoes_atuais,
                 )
         logger.info("ferramentas registradas: %s", ", ".join(self._tools))
+
+    # ------------------------------------------------------------ acoes agendadas
+    def _conferir_agendamento(self, nome: str, argumentos: dict[str, Any]) -> str | None:
+        """Pode agendar ``nome(**argumentos)``? None = pode; senao, a frase de recusa."""
+        original = self._originais.get(nome)
+        if original is None or nome in agenda_tools.NAO_AGENDAVEIS:
+            return f"Não conheço a ação {nome[:40]!r} para agendar."
+        if not permissoes.permitido(nome, self.permissoes()):
+            return permissoes.mensagem_bloqueio(nome)
+        recusa = self._guarda_externo.bloqueio(nome, argumentos)
+        if recusa is not None:
+            return recusa
+        try:
+            inspect.signature(original).bind(**argumentos)
+        except TypeError:
+            return f"Argumentos inválidos para {nome}. Confira os nomes dos argumentos."
+        return None
+
+    def _executar_agendado(self, nome: str, argumentos: dict[str, Any]) -> str:
+        """Executa uma acao agendada (permissoes conferidas de novo agora)."""
+        funcao = self._seguras.get(nome)
+        if funcao is None or nome in agenda_tools.NAO_AGENDAVEIS:
+            return "essa ação não existe mais."
+        if not permissoes.permitido(nome, self.permissoes()):
+            return "não fiz nada: " + permissoes.mensagem_bloqueio(nome)
+        try:
+            inspect.signature(self._originais[nome]).bind(**argumentos)
+        except TypeError:
+            return "não fiz nada: os argumentos não servem mais."
+        return funcao(**argumentos)
+
+    def iniciar_agendamentos(self) -> None:
+        """Liga o relogio das acoes agendadas a este registro (chamado pelo assistente de voz)."""
+        agenda_tools.agendador_padrao().conectar(
+            self._executar_agendado,
+            lambda fala: self.agenda.anunciar(fala),
+            lambda nome: nome in self._seguras and nome not in agenda_tools.NAO_AGENDAVEIS,
+        )
 
     def nova_fala_do_senhor(self) -> None:
         """O senhor falou ou digitou de novo: libera as acoes de rede (veja conteudo_externo)."""

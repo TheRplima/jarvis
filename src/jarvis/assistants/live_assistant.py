@@ -334,6 +334,12 @@ class LiveAssistant:
         """
         self._loop = asyncio.get_running_loop()
         desinscrever = self._inscrever_lembretes()
+        iniciar_agendamentos = getattr(self.registry, "iniciar_agendamentos", None)
+        if iniciar_agendamentos is not None:
+            try:
+                iniciar_agendamentos()
+            except Exception:  # noqa: BLE001 - agendamento nunca impede o assistente de abrir
+                logger.warning("nao consegui ligar as acoes agendadas", exc_info=True)
         try:
             self.audio = AudioIO()
         except BaseException:

@@ -53,6 +53,10 @@ def _pasta_do_usuario_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         "JARVIS_VISUAL",
     ):
         monkeypatch.delenv(nome, raising=False)
+    # Agendador de acoes do programa: cada teste comeca com um novo (pasta temporaria).
+    from jarvis.tools import agenda_tools
+
+    monkeypatch.setattr(agenda_tools, "_PADRAO", None)
 
 
 @pytest.fixture
