@@ -35,6 +35,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from jarvis.tools import camera_tools, tela_tools
+
 logger = logging.getLogger(__name__)
 
 ARQUIVO = "agendamentos.json"
@@ -54,8 +56,21 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
 )
 # Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).
 LEITURAS: frozenset[str] = frozenset(
-    {"read_webpage", "search_web_results", "read_file", "look_at_screen", "nexus_consultar"}
+    {
+        "read_webpage",
+        "search_web_results",
+        "read_file",
+        "look_at_screen",
+        "look_through_camera",
+        "nexus_consultar",
+    }
 )
+
+# Resultado de quem deixou a foto na caixa (tela ou camera) para ir junto do anuncio.
+FOTO_PRONTA: Mapping[str, str] = {
+    tela_tools.NOME: tela_tools.MSG_ENVIADA,
+    camera_tools.NOME: camera_tools.MSG_ENVIADA,
+}
 
 Conferir = Callable[[str, dict[str, Any]], str | None]
 Executar = Callable[[str, dict[str, Any]], str]
@@ -303,9 +318,10 @@ class Agendador:
                     fala = (
                         f"terminou a ação agendada pelo senhor: {_nome_amigavel(tarefa.ferramenta)}"
                     )
+                    # Foto na caixa so quando a captura deu certo; senao a falha vai como texto.
                     extras: dict[str, Any] = (
                         {"tela": True}
-                        if tarefa.ferramenta == "look_at_screen"
+                        if resultado == FOTO_PRONTA.get(tarefa.ferramenta)
                         else {"conteudo": str(resultado)}
                     )
                     if anunciar is not None:

@@ -33,7 +33,14 @@ logger = logging.getLogger(__name__)
 
 # Ferramentas que trazem texto (ou imagem) de fora para a IA.
 FONTES_EXTERNAS: frozenset[str] = frozenset(
-    {"read_webpage", "search_web_results", "read_file", "look_at_screen", "nexus_consultar"}
+    {
+        "read_webpage",
+        "search_web_results",
+        "read_file",
+        "look_at_screen",
+        "look_through_camera",
+        "nexus_consultar",
+    }
 )
 # Ferramentas que mandam algo para a internet (o endereco ou a pesquisa podem levar dados).
 SAIDAS_DE_REDE: frozenset[str] = frozenset(
