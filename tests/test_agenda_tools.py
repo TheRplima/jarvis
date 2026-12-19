@@ -152,7 +152,7 @@ def test_tarefa_perdida_com_jarvis_fechado_so_avisa(tmp_path: Path) -> None:
     relogio.agora += 60 + ag.ATRASO_MAX_S + 5
     agendador.verificar()
     assert feitos == []
-    assert "estava fechado" in falas[0]
+    assert "estava fechado" in falas[0] and "open_app" not in falas[0]
 
 
 # ------------------------------------------------------------------ registro
