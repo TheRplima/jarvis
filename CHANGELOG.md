@@ -24,6 +24,10 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   com o DPAPI; token recusado não é tentado de novo. Depois de ler site, arquivo ou tela, ligar e
   desligar ficam bloqueados até o senhor falar de novo. Configurar: `python -m jarvis.casa
   configurar`.
+- **Ações agendadas na casa**: "desligue o ventilador em 1 minuto" agora desliga sozinho na hora
+  marcada e avisa em voz (antes ele só criava um timer e pedia para o senhor desligar). A
+  permissão Controlar a casa é conferida de novo na hora. Ações `agendados` e `cancelar`. Até 10
+  agendamentos, de 3 segundos a 12 horas, só na memória: fechar o Jarvis cancela.
 - **Palavra de ativação** (opção na engrenagem, desligada por padrão): com ela ligada, o
   microfone fica aberto, mas o áudio só sai do PC depois que um detector local (openWakeWord,
   modelo `hey_jarvis`) ouve "Hey Jarvis". O pedido dito logo depois da palavra vai junto. A

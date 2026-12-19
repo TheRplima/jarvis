@@ -161,7 +161,10 @@ class ToolRegistry:
             SpotifyTools(),
             TelaTools(),
             NexusTools(),
-            CasaTools(),
+            CasaTools(
+                permitido=lambda: permissoes.permitido("casa_controlar", self.permissoes()),
+                anunciar=lambda fala: self.agenda.anunciar(fala),
+            ),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

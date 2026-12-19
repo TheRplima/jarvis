@@ -385,6 +385,21 @@ class Agenda:
                 _chamar_ouvinte(ouvinte, aviso)
         return avisos
 
+    def anunciar(self, fala: str) -> None:
+        """Aviso avulso (ex.: acao agendada na casa que acabou de rodar): notificacao do Windows
+        e fala pelo assistente de voz, como um lembrete vencido."""
+        texto = limpar_texto(fala)
+        if not texto:
+            return
+        aviso = Aviso(texto, ())
+        with self._trava:
+            ouvintes = list(self._ouvintes)
+            if not ouvintes:
+                self._pendentes = (self._pendentes + [aviso])[-MAX_PENDENTES:]
+        self._mostrar_notificacao(texto)
+        for ouvinte in ouvintes:
+            _chamar_ouvinte(ouvinte, aviso)
+
     def _mostrar_notificacao(self, texto: str) -> None:
         try:
             notificar = self._notificar
