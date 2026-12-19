@@ -263,9 +263,15 @@ class FileTools:
 
         def remover() -> str:
             alvo = novas[0]
+            try:
+                # Mesmas regras de uma acao normal AGORA (ex.: "Outros discos" desligado depois).
+                for pasta in novas:
+                    self._guard.resolve(str(pasta))
+            except CaminhoRecusado as recusa:
+                return str(recusa)
             if not alvo.exists():
                 return f"A pasta {alvo.name} ja nao existe."
-            if self._guard.is_protected(alvo):
+            if any(self._guard.is_protected(pasta) for pasta in novas):
                 return MSG_PROTEGIDO
             tiradas = 0
             for pasta in novas:

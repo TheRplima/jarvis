@@ -307,3 +307,16 @@ def test_registro_confere_permissao_atual_ao_desfazer(tmp_path: Path) -> None:
         assert feitos == ["x"]
     finally:
         pilha_padrao().limpar()
+
+
+def test_desfazer_pasta_confere_outros_discos_de_novo(
+    project_root: Path, home: Path, tmp_path: Path, pilha: PilhaDesfazer, ferramenta: DesfazerTools
+) -> None:
+    ligado = {"valor": True}
+    guard = PathGuard(project_root=project_root, home=home, outros_drives=lambda: ligado["valor"])
+    files = FileTools(guard=guard, confirm=lambda *_: False, desfazer=pilha)
+    fora = tmp_path / "outro-disco" / "Nova"
+    assert "Pasta criada" in files.create_folder(str(fora))
+    ligado["valor"] = False  # o senhor desligou "Outros discos" depois
+    assert "outros discos" in ferramenta.desfazer()
+    assert fora.is_dir()

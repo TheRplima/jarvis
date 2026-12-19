@@ -275,8 +275,12 @@ class Memoria:
     def _hoje(self) -> str:
         return f"{self._relogio():%Y-%m-%d}"
 
-    def lembrar(self, texto: object, categoria: object = "geral") -> Fato:
-        """Acrescenta um fato. Raises: MemoriaInvalida (com a frase pronta)."""
+    def lembrar(self, texto: object, categoria: object = "geral") -> tuple[Fato, bool]:
+        """Acrescenta um fato. Devolve (fato, gravou); ``gravou`` e False se ja existia.
+
+        Raises:
+            MemoriaInvalida: com a frase pronta para o senhor.
+        """
         fato = limpar_fato(texto)
         if not fato:
             raise MemoriaInvalida(MSG_VAZIO)
@@ -286,8 +290,9 @@ class Memoria:
             raise MemoriaInvalida(MSG_SEGREDO)
         cat = _normalizar_categoria(categoria)
         ativos = self.ativos()
-        if any(_sem_acento(f.texto) == _sem_acento(fato) for f in ativos):
-            return next(f for f in ativos if _sem_acento(f.texto) == _sem_acento(fato))
+        for existente in ativos:
+            if _sem_acento(existente.texto) == _sem_acento(fato):
+                return existente, False
         if len(ativos) >= MAX_FATOS_ATIVOS:
             raise MemoriaInvalida(MSG_CHEIO)
         novo = Fato(self._hoje(), cat, fato)
@@ -295,7 +300,7 @@ class Memoria:
             self._acrescentar(SEPARADOR.join((f"- {novo.data}", cat, fato)))
         except OSError as erro:
             raise MemoriaInvalida("Não consegui gravar no vault do Obsidian.") from erro
-        return novo
+        return novo, True
 
     def revogar(self, fato: Fato) -> None:
         """Acrescenta a linha que revoga ``fato`` (nada e apagado)."""

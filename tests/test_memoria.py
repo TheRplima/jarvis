@@ -89,7 +89,7 @@ def test_recusa_segredos(tools: MemoriaTools, vault: Path, fato: str) -> None:
 
 
 def test_limpa_marcacao_do_obsidian(memoria: Memoria) -> None:
-    fato = memoria.lembrar("  [[Projeto X]] usa #python\n---\n e `docker` · ok ", "projeto")
+    fato, _ = memoria.lembrar("  [[Projeto X]] usa #python\n---\n e `docker` · ok ", "projeto")
     assert fato.texto == "Projeto X usa python --- e 'docker' - ok"
     assert "\n" not in fato.texto
 
@@ -140,6 +140,16 @@ def test_desfazer_lembrar_e_esquecer(
     tools.memoria_lembrar("Gosta de jazz")
     tools.memoria_esquecer("jazz")
     assert "Guardado" in desfazer.desfazer()
+    assert [f.texto for f in memoria.ativos()] == ["Gosta de jazz"]
+
+
+def test_repetir_fato_nao_registra_desfazer(
+    tools: MemoriaTools, memoria: Memoria, pilha: PilhaDesfazer
+) -> None:
+    tools.memoria_lembrar("Gosta de jazz")
+    pilha.limpar()  # fato antigo, de outra conversa
+    assert tools.memoria_lembrar("gosta de jazz") == "Isso já estava na memória: Gosta de jazz"
+    assert pilha.listar() == []
     assert [f.texto for f in memoria.ativos()] == ["Gosta de jazz"]
 
 

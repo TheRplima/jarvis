@@ -44,9 +44,12 @@ class MemoriaTools:
             categoria: "preferencia", "rotina", "projeto", "trabalho", "casa" ou "geral".
         """
         try:
-            novo = self._memoria.lembrar(fato, categoria)
+            novo, gravou = self._memoria.lembrar(fato, categoria)
         except MemoriaInvalida as erro:
             return str(erro)
+        if not gravou:
+            # Ja estava guardado: nada mudou, entao nao ha o que desfazer.
+            return f"Isso já estava na memória: {novo.texto}"
         self._desfazer.registrar(
             "guardei um fato na memória",
             "memoria_esquecer",
