@@ -120,7 +120,10 @@ class LembreteTools:
         horario: str = "",
         amanha: bool = False,
     ) -> str:
-        """Cria um lembrete ou timer. O Jarvis avisa em voz e com notificacao quando vencer.
+        """Cria um lembrete ou timer: o Jarvis so AVISA em voz quando vencer.
+
+        NAO use para fazer uma acao depois ("desligue o ventilador em 1 minuto", "abra o site X
+        daqui a 10 minutos"): para isso use agendar_acao, que executa a acao sozinha.
 
         Use minutos/segundos para "daqui a X" ou horario (HH:MM, de hoje; se ja passou, amanha).
 
