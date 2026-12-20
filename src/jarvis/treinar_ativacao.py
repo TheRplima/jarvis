@@ -8,7 +8,7 @@ Uso (no PowerShell, na pasta do Jarvis, com o Jarvis FECHADO):
     .\\.venv\\Scripts\\python.exe -m jarvis.treinar_ativacao recomecar  # guarda as amostras
                                                                        # antigas de lado
 
-A gravacao e CONTINUA: o microfone fica aberto e um numero aparece a cada 3 s; o senhor diz a
+A gravacao e CONTINUA: o microfone fica aberto e um numero aparece a cada 3,5 s; o senhor diz a
 palavra uma vez a cada numero. Depois o programa acha cada fala sozinho pela energia do som
 (nao importa se o senhor falou um pouco antes ou depois do numero).
 
@@ -32,7 +32,8 @@ import numpy as np
 from jarvis.assistants import aprendizado_ativacao as ap
 from jarvis.assistants import ativacao_pessoal
 
-INTERVALO_S = 3.0  # um numero (uma fala) a cada 3 s
+INTERVALO_S = 3.5  # um numero (uma fala) a cada 3,5 s: o trecho de 3 s nao pega a anterior
+PISO_FALA = 80.0  # RMS minimo de um quadro de fala (no PC do senhor, a sala fica em 0 a 10)
 INICIO_S = 2.0  # silencio antes do primeiro numero (o som da sala)
 FOLGA_FIM_QUADROS = 3  # o trecho termina 240 ms depois do fim da fala
 MIN_QUADROS, MAX_QUADROS = 2, 20  # fala de 0,16 s a 1,6 s
@@ -83,7 +84,9 @@ def achar_falas(pcm: np.ndarray) -> list[tuple[int, int]]:
     """Trechos de fala ``(quadro inicial, quadro final)`` numa gravacao continua.
 
     Fala = quadros de 80 ms bem acima do som da sala (4x o quarto mais quieto), com pausas
-    curtas juntadas, entre 0,16 s e 1,6 s.
+    curtas juntadas, entre 0,16 s e 1,6 s. Microfone com supressao de ruido entrega silencio
+    quase zero entre as falas: o piso minimo (``PISO_FALA``) e baixo para nao perder a
+    chamada dita mais baixo.
     """
     quadros = len(pcm) // ap.QUADRO
     if quadros == 0:
@@ -91,7 +94,7 @@ def achar_falas(pcm: np.ndarray) -> list[tuple[int, int]]:
     blocos = pcm[: quadros * ap.QUADRO].astype(np.float32).reshape(quadros, ap.QUADRO)
     rms = np.sqrt(np.mean(blocos * blocos, axis=1))
     sala = float(np.quantile(rms, 0.25))
-    acima = rms > max(sala * 4.0, 300.0)
+    acima = rms > max(sala * 4.0, PISO_FALA)
     falas: list[tuple[int, int]] = []
     inicio = fim = -1
     for i, alto in enumerate(acima):
@@ -108,6 +111,48 @@ def achar_falas(pcm: np.ndarray) -> list[tuple[int, int]]:
     return [(a, b) for a, b in falas if MIN_QUADROS <= b - a + 1 <= MAX_QUADROS]
 
 
+def falas_por_aviso(pcm: np.ndarray, avisos_s: list[float]) -> list[tuple[int, int]]:
+    """Uma fala por numero mostrado: o trecho mais alto perto do aviso.
+
+    Mais seguro que so a energia: com controle automatico de ganho (o volume do microfone
+    sobe e desce sozinho), uma respiracao ou um eco grudam na fala e ela fica longa demais, ou
+    a chamada dita baixinho some. Aqui, para cada numero, procura do aviso menos 1 s ate o
+    proximo aviso: o pico de energia e a fala, e ela acaba quando o som fica 3 quadros abaixo
+    do piso (no maximo 1,2 s depois do pico).
+    """
+    quadros = len(pcm) // ap.QUADRO
+    if quadros == 0:
+        return []
+    blocos = pcm[: quadros * ap.QUADRO].astype(np.float32).reshape(quadros, ap.QUADRO)
+    rms = np.sqrt(np.mean(blocos * blocos, axis=1))
+    piso = max(float(np.quantile(rms, 0.25)) * 4.0, PISO_FALA)
+    por_s = ap.TAXA / ap.QUADRO
+    falas: list[tuple[int, int]] = []
+    ultimo_fim = -1
+    for t in avisos_s:
+        a = max(int((t - 1.0) * por_s), ultimo_fim + 1)
+        b = min(int((t + INTERVALO_S - 0.3) * por_s), quadros)
+        if b - a < MIN_QUADROS:
+            continue
+        pico = a + int(np.argmax(rms[a:b]))
+        if rms[pico] < piso:
+            continue  # nada dito neste numero
+        inicio = pico
+        while inicio > a and rms[inicio - 1] >= piso:
+            inicio -= 1
+        fim, quietos = pico, 0
+        for i in range(pico + 1, min(pico + 15, quadros)):
+            if rms[i] >= piso:
+                fim, quietos = i, 0
+            else:
+                quietos += 1
+                if quietos >= JUNTAR_QUADROS:
+                    break
+        falas.append((inicio, fim))
+        ultimo_fim = fim
+    return falas
+
+
 def recortar(pcm: np.ndarray, falas: list[tuple[int, int]]) -> list[bytes]:
     """Um trecho de 3 s por fala, terminando logo depois dela (como o detector ao vivo)."""
     tamanho = ap.CLIP_BYTES // 2
@@ -121,7 +166,9 @@ def recortar(pcm: np.ndarray, falas: list[tuple[int, int]]) -> list[bytes]:
     return trechos
 
 
-def _gravar_falas(mic: Microfone, palavras: list[str], titulo: str, instrucao: str) -> list[bytes]:
+def _gravar_falas(
+    mic: Microfone, palavras: list[str], titulo: str, instrucao: str, bruta: Path | None = None
+) -> list[bytes]:
     print(f"\n{titulo}\n{instrucao}")
     print("Começa em 3 segundos. Fique em silêncio até aparecer o primeiro número.", flush=True)
     time.sleep(3)
@@ -130,12 +177,19 @@ def _gravar_falas(mic: Microfone, palavras: list[str], titulo: str, instrucao: s
         for i, palavra in enumerate(palavras)
     }
     bruto = mic.gravar(INICIO_S + len(palavras) * INTERVALO_S + 1.0, avisos)
+    tempos = sorted(avisos)
+    if bruta is not None:  # a gravacao inteira fica guardada (da para recortar de novo)
+        ap.gravar_wav(bruta, bruto)
     pcm = np.frombuffer(bruto, dtype=np.int16)
-    trechos = recortar(pcm, achar_falas(pcm))
+    trechos = recortar(pcm, falas_por_aviso(pcm, tempos))
     print(f"   achei {len(trechos)} falas de {len(palavras)}.")
     if len(trechos) < len(palavras) * 0.7:
         print("   Poucas falas: fale um pouco mais alto ou mais perto do microfone.")
     return trechos
+
+
+def _bruta(raiz: Path, nome: str) -> Path:
+    return raiz / "gravacoes" / f"{nome}-{datetime.now():%Y%m%d-%H%M%S}.wav"
 
 
 def _gravar_chamadas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int:
@@ -147,6 +201,7 @@ def _gravar_chamadas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int:
         f'1) A chamada: diga "{frase}" UMA vez a cada número que aparecer.',
         "   Varie de vez em quando: normal, mais baixo, mais alto, com pressa, chamando de "
         "longe.\n   Entre um número e outro, silêncio.",
+        _bruta(raiz, "chamadas"),
     )
     for trecho in trechos:
         ap.salvar_amostra(raiz, ap.POSITIVAS, "gravacao", trecho, {"alinhamento": "fim"})
@@ -163,6 +218,7 @@ def _gravar_parecidas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int
         f"2) Palavras parecidas: diga a palavra que aparecer, no mesmo tom da chamada. "
         f'NÃO diga "{frase}".',
         "   Isso ensina que uma palavra curta depois de silêncio não é a chamada.",
+        _bruta(raiz, "parecidas"),
     )
     for trecho in trechos:
         ap.salvar_amostra(

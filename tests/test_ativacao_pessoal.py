@@ -540,3 +540,31 @@ def test_treino_inclui_a_chamada_invertida_como_negativo(tmp_path: Path, monkeyp
     assert vistos["neg"] == 2  # a TV + a chamada invertida
     assert vistos["pesos"][-1] == ap.PESO_INVERTIDA
     assert list((raiz / "amostras" / ap.POSITIVAS).glob("*" + ap.CACHE_INVERTIDA))
+
+
+def test_uma_fala_por_aviso_mesmo_com_ganho_automatico() -> None:
+    from jarvis import treinar_ativacao as t
+
+    gerador = np.random.default_rng(5)
+    total = int(12 * ap.TAXA)
+    pcm = np.zeros(total)  # supressao de ruido: sala em zero
+    # 3 avisos (2, 5,5, 9 s); falas: alta + "respiracao" grudada, baixinha, atrasada
+    for inicio, dur, nivel in (
+        (2.3, 0.5, 9000),
+        (2.9, 1.2, 600),
+        (6.0, 0.5, 250),
+        (9.9, 0.5, 5000),
+    ):
+        a = int(inicio * ap.TAXA)
+        pcm[a : a + int(dur * ap.TAXA)] += gerador.normal(0, nivel, int(dur * ap.TAXA))
+    pcm = pcm.astype(np.int16)
+    falas = t.falas_por_aviso(pcm, [2.0, 5.5, 9.0])
+    assert len(falas) == 3
+    assert all(fim - inicio + 1 <= 20 for inicio, fim in falas)
+
+
+def test_aviso_sem_fala_nao_vira_amostra() -> None:
+    from jarvis import treinar_ativacao as t
+
+    pcm = np.zeros(int(8 * ap.TAXA), np.int16)
+    assert t.falas_por_aviso(pcm, [2.0, 5.5]) == []
