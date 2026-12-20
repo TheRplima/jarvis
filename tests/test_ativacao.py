@@ -259,7 +259,7 @@ def test_configuracao_da_ativacao(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         0.7,
         15.0,
     )
-    assert (s.seguidas_ativacao, s.teto_conversa_s, s.bip_ativacao) == (2, 120.0, True)
+    assert (s.seguidas_ativacao, s.teto_conversa_s, s.bip_ativacao) == (1, 120.0, True)
     env = tmp_path / "proj.env"
     env.write_text(
         "JARVIS_PALAVRA_ATIVACAO=nao\nJARVIS_MODELO_ATIVACAO=C:/m/jarvis.onnx\n"

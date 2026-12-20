@@ -230,7 +230,7 @@ class Settings:
     # Contra disparo pela TV: nota minima, quadros de 80 ms seguidos acima dela e teto de
     # cada janela de conversa (fecha na primeira pausa depois disso).
     limiar_ativacao: float = 0.7
-    seguidas_ativacao: int = 2
+    seguidas_ativacao: int = 1
     janela_conversa_s: float = 15.0
     teto_conversa_s: float = 120.0
     bip_ativacao: bool = True  # bip curto quando ouve a palavra

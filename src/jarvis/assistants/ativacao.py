@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 MODELO_PADRAO = "hey_jarvis"
 LIMIAR_PADRAO = 0.7
-SEGUIDAS_PADRAO = 2
+SEGUIDAS_PADRAO = 1
 JANELA_PADRAO_S = 15.0
 TETO_PADRAO_S = 120.0
 # Quadro do openWakeWord: 1280 amostras (80 ms a 16 kHz), em bytes PCM16.

@@ -69,7 +69,8 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   quando a janela fecha não reabre a janela (era a reativação em cadeia); só lembrete,
   reconexão e o botão da tela acordam sem a palavra; (2) a janela tem teto
   (`JARVIS_TETO_CONVERSA_S`, padrão 120 s; dizer a palavra de novo renova); (3) limiar padrão
-  0,7 e 2 quadros de 80 ms seguidos acima dele (`JARVIS_ATIVACAO_SEGUIDAS`); (4) bip curto ao
+  0,7, e quantos quadros de 80 ms seguidos acima dele contam (`JARVIS_ATIVACAO_SEGUIDAS`, padrão 1:
+  o hey_jarvis costuma ter só 1 quadro alto quando o senhor fala); (4) bip curto ao
   ouvir a palavra (`JARVIS_BIP_ATIVACAO`); (5) regra no prompt para ficar calado com fala que
   não é com ele (TV, vídeo); (6) a nota de cada disparo e quase-disparo vai para o log.
 
