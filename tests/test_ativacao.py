@@ -154,6 +154,18 @@ def test_chamar_acorda_sem_palavra() -> None:
     assert portao.nota is None
 
 
+def test_chamar_acordado_renova_o_teto() -> None:
+    """Lembrete aos 119 s de uma conversa: a resposta do senhor ainda cabe na janela."""
+    portao, _, relogio = _portao()
+    portao.processar(b"HJ", [b"HJ"])
+    relogio.agora += 119
+    portao.atividade()
+    portao.chamar()
+    assert portao.processar(b"a", [b"a"]) == ([b"a"], "")
+    relogio.agora += 6  # 125 s da palavra, 6 s do chamado
+    assert portao.processar(b"a", [b"a"]) == ([b"a"], "")
+
+
 def test_dormir_cancela_chamado_pendente() -> None:
     portao, _, _ = _portao()
     portao.chamar()

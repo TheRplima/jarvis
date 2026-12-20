@@ -305,6 +305,10 @@ class PortaoAtivacao:
         if self._acordado:
             agora = self._relogio()
             evento = ""
+            if self._chamado:  # lembrete ou botao no meio da conversa: janela nova para a resposta
+                self._chamado = False
+                self._inicio = agora
+                self.atividade()
             if self._ouviu(bruto):  # a palavra de novo: renova o teto
                 self.nota = _nota_do(self._detector)
                 self._reiniciar_detector()
