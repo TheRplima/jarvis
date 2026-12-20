@@ -477,3 +477,66 @@ def test_validacao_exige_janelas_seguidas() -> None:
     notas = P._nota_de_chamada(modelo, [isolada, seguidas], 2)
     assert notas[0] < 0.5 < notas[1]
     assert P._nota_de_chamada(modelo, [isolada], 1)[0] > 0.5
+
+
+# --------------------------------------------------------------------------- gravacao guiada
+def _fluxo_com_falas(inicios_s: list[float], total_s: float = 10.0) -> Any:
+    gerador = np.random.default_rng(3)
+    pcm = gerador.normal(0, 40, int(total_s * ap.TAXA))
+    for inicio in inicios_s:
+        a = int(inicio * ap.TAXA)
+        pcm[a : a + int(0.5 * ap.TAXA)] += gerador.normal(0, 4000, int(0.5 * ap.TAXA))
+    return pcm.astype(np.int16)
+
+
+def test_acha_cada_fala_na_gravacao_continua() -> None:
+    from jarvis import treinar_ativacao as t
+
+    pcm = _fluxo_com_falas([1.0, 5.0, 8.9])
+    falas = t.achar_falas(pcm)
+    assert len(falas) == 3
+    trechos = t.recortar(pcm, falas)
+    assert len(trechos) == 2  # a primeira fala nao tem 3 s de audio antes
+    assert all(len(x) == ap.CLIP_BYTES for x in trechos)
+    ultimo = np.frombuffer(trechos[-1], np.int16)
+    assert np.abs(ultimo[-int(0.6 * ap.TAXA) :]).max() > 2000  # a fala esta no fim do trecho
+
+
+def test_barulho_longo_nao_vira_fala() -> None:
+    from jarvis import treinar_ativacao as t
+
+    pcm = _fluxo_com_falas([])
+    pcm[ap.TAXA : 5 * ap.TAXA] += np.int16(5000)  # 4 s seguidos: nao e uma palavra
+    assert t.achar_falas(pcm) == []
+
+
+def test_ambiente_usa_os_quadros_mais_quietos() -> None:
+    pcm = _fluxo_com_falas([1.0, 2.0])
+    amb = ap._ambiente(pcm)
+    assert len(amb) == int(ap.PREPARO_S * ap.TAXA / ap.QUADRO) * ap.QUADRO
+    assert np.abs(amb).max() < 1000
+
+
+class ExtratorFalso:
+    def janelas(self, pcm: Any) -> Any:
+        quadros = len(pcm) // ap.QUADRO
+        sinal = 1.0 if int(np.sign(pcm[: ap.QUADRO].astype(np.int64).sum())) >= 0 else -1.0
+        return np.full((quadros, *FORMA), sinal, np.float32)
+
+
+def test_treino_inclui_a_chamada_invertida_como_negativo(tmp_path: Path, monkeypatch: Any) -> None:
+    raiz = tmp_path / "ativ"
+    ap.salvar_amostra(raiz, ap.POSITIVAS, "gravacao", _audio(), {"alinhamento": "fim"})
+    ap.salvar_amostra(raiz, ap.NEGATIVAS, "gravacao_tv", _audio(), {"alinhamento": "todas"})
+    vistos: dict[str, Any] = {}
+
+    def treinar(pos: Any, neg: Any, pp: Any, pn: Any, **kw: Any) -> Any:
+        vistos.update(pos=len(pos), neg=len(neg), pesos=list(pn), extras=kw["extras"]([0]))
+        return None, P.Relatorio(False, "teste")
+
+    monkeypatch.setattr(P, "treinar", treinar)
+    ap.treinar_pasta(raiz, extrator=ExtratorFalso(), salvar=False)  # type: ignore[arg-type]
+    assert vistos["pos"] == 1
+    assert vistos["neg"] == 2  # a TV + a chamada invertida
+    assert vistos["pesos"][-1] == ap.PESO_INVERTIDA
+    assert list((raiz / "amostras" / ap.POSITIVAS).glob("*" + ap.CACHE_INVERTIDA))

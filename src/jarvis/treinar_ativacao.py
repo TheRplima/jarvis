@@ -1,14 +1,21 @@
 """Treino da palavra de ativacao pessoal pelo terminal.
 
-Uso (no PowerShell, na pasta do Jarvis):
+Uso (no PowerShell, na pasta do Jarvis, com o Jarvis FECHADO):
 
-    python -m jarvis.treinar_ativacao gravar      # grava chamadas, sua fala e a TV; treina
-    python -m jarvis.treinar_ativacao treinar     # treina de novo com o que ja foi juntado
-    python -m jarvis.treinar_ativacao relatorio   # quantas amostras, jeito de chamar, ultimo treino
+    .\\.venv\\Scripts\\python.exe -m jarvis.treinar_ativacao gravar     # grava tudo e treina
+    .\\.venv\\Scripts\\python.exe -m jarvis.treinar_ativacao treinar    # treina de novo
+    .\\.venv\\Scripts\\python.exe -m jarvis.treinar_ativacao relatorio  # amostras e ultimo treino
+    .\\.venv\\Scripts\\python.exe -m jarvis.treinar_ativacao recomecar  # guarda as amostras
+                                                                       # antigas de lado
 
+A gravacao e CONTINUA: o microfone fica aberto e um numero aparece a cada 3 s; o senhor diz a
+palavra uma vez a cada numero. Depois o programa acha cada fala sozinho pela energia do som
+(nao importa se o senhor falou um pouco antes ou depois do numero).
+
+Etapas: (1) a chamada; (2) palavras PARECIDAS e outras palavras curtas, com pausa (ensina que
+"palavra curta depois de silencio" nao basta); (3) o senhor falando normalmente; (4) TV.
 Tudo fica em ``%APPDATA%\\Jarvis\\ativacao``. O Jarvis em uso continua juntando amostras e
-treinando sozinho; este comando so da a largada (o modelo pessoal precisa de pelo menos
-15 chamadas e 40 trechos sem a chamada).
+treinando sozinho; este comando so da a largada.
 """
 
 from __future__ import annotations
@@ -17,14 +24,26 @@ import argparse
 import json
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+
+import numpy as np
 
 from jarvis.assistants import aprendizado_ativacao as ap
 from jarvis.assistants import ativacao_pessoal
 
-TOMADA_S = 4.0  # cada chamada: 1,5 s de preparo + a chamada + folga
-PREPARO_S = 1.5
-NIVEL_MINIMO = 0.02  # chamada mais baixa que isso: provavelmente nao foi dita
+INTERVALO_S = 3.0  # um numero (uma fala) a cada 3 s
+INICIO_S = 2.0  # silencio antes do primeiro numero (o som da sala)
+FOLGA_FIM_QUADROS = 3  # o trecho termina 240 ms depois do fim da fala
+MIN_QUADROS, MAX_QUADROS = 2, 20  # fala de 0,16 s a 1,6 s
+JUNTAR_QUADROS = 3  # pausas menores que 240 ms fazem parte da mesma fala
+
+PARECIDAS = (
+    "Jardim", "Jair", "Travis", "Marvin", "Davi", "Jarbas", "Paris", "jaqueta", "Carlos",
+    "serviço", "Alexa", "Márcia", "vírus", "garrafa", "Chaves", "Jarra", "amigo", "oi",
+    "Gervásio", "Jasmim", "Narciso", "Mateus", "abre", "toca", "liga", "Arthur", "Lucas",
+    "olá", "jardineiro", "Jarvinha",
+)  # fmt: skip
 
 
 class Microfone:
@@ -44,13 +63,13 @@ class Microfone:
             frames_per_buffer=ap.QUADRO,
         )
 
-    def gravar(self, segundos: float, aviso_em: float | None = None, aviso: str = "") -> bytes:
+    def gravar(self, segundos: float, avisos: dict[float, str] | None = None) -> bytes:
+        """Grava ``segundos``; mostra cada aviso quando a gravacao chega no tempo dele."""
+        por_quadro = {int(t * ap.TAXA / ap.QUADRO): txt for t, txt in (avisos or {}).items()}
         partes = []
-        total = int(ap.TAXA * segundos / ap.QUADRO)
-        avisar_no = None if aviso_em is None else int(ap.TAXA * aviso_em / ap.QUADRO)
-        for i in range(total):
-            if i == avisar_no:
-                print(aviso, flush=True)
+        for i in range(int(ap.TAXA * segundos / ap.QUADRO)):
+            if i in por_quadro:
+                print(por_quadro[i], flush=True)
             partes.append(self._fluxo.read(ap.QUADRO, exception_on_overflow=False))
         return b"".join(partes)
 
@@ -60,25 +79,96 @@ class Microfone:
         self._pa.terminate()
 
 
-def _gravar_chamadas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int:
-    print(
-        f'\n1) Chamadas: vou pedir {vezes} vezes. Quando aparecer AGORA, diga "{frase}" do seu '
-        "jeito. Varie: normal, mais baixo, mais alto, de longe, com pressa, de outro canto da "
-        "sala. Espere a proxima rodada antes de falar de novo.\n"
-    )
-    feitas = 0
-    tentativas = 0
-    while feitas < vezes and tentativas < vezes * 2:
-        tentativas += 1
-        print(f"[{feitas + 1}/{vezes}] prepare...", end=" ", flush=True)
-        audio = mic.gravar(TOMADA_S, PREPARO_S, ">>> AGORA")
-        if ap.nivel_rms(audio) < NIVEL_MINIMO / 4:
-            print("   não ouvi nada, vamos repetir.")
+def achar_falas(pcm: np.ndarray) -> list[tuple[int, int]]:
+    """Trechos de fala ``(quadro inicial, quadro final)`` numa gravacao continua.
+
+    Fala = quadros de 80 ms bem acima do som da sala (4x o quarto mais quieto), com pausas
+    curtas juntadas, entre 0,16 s e 1,6 s.
+    """
+    quadros = len(pcm) // ap.QUADRO
+    if quadros == 0:
+        return []
+    blocos = pcm[: quadros * ap.QUADRO].astype(np.float32).reshape(quadros, ap.QUADRO)
+    rms = np.sqrt(np.mean(blocos * blocos, axis=1))
+    sala = float(np.quantile(rms, 0.25))
+    acima = rms > max(sala * 4.0, 300.0)
+    falas: list[tuple[int, int]] = []
+    inicio = fim = -1
+    for i, alto in enumerate(acima):
+        if not alto:
             continue
-        ap.salvar_amostra(raiz, ap.POSITIVAS, "gravacao", audio, {"alinhamento": "energia"})
-        feitas += 1
-        time.sleep(0.4)
-    return feitas
+        if inicio >= 0 and i - fim <= JUNTAR_QUADROS:
+            fim = i
+            continue
+        if inicio >= 0:
+            falas.append((inicio, fim))
+        inicio = fim = i
+    if inicio >= 0:
+        falas.append((inicio, fim))
+    return [(a, b) for a, b in falas if MIN_QUADROS <= b - a + 1 <= MAX_QUADROS]
+
+
+def recortar(pcm: np.ndarray, falas: list[tuple[int, int]]) -> list[bytes]:
+    """Um trecho de 3 s por fala, terminando logo depois dela (como o detector ao vivo)."""
+    tamanho = ap.CLIP_BYTES // 2
+    trechos = []
+    for _inicio, fim in falas:
+        final = min(len(pcm), (fim + 1 + FOLGA_FIM_QUADROS) * ap.QUADRO)
+        comeco = final - tamanho
+        if comeco < 0:
+            continue
+        trechos.append(pcm[comeco:final].tobytes())
+    return trechos
+
+
+def _gravar_falas(mic: Microfone, palavras: list[str], titulo: str, instrucao: str) -> list[bytes]:
+    print(f"\n{titulo}\n{instrucao}")
+    print("Começa em 3 segundos. Fique em silêncio até aparecer o primeiro número.", flush=True)
+    time.sleep(3)
+    avisos = {
+        INICIO_S + i * INTERVALO_S: f"  [{i + 1}/{len(palavras)}]  {palavra}"
+        for i, palavra in enumerate(palavras)
+    }
+    bruto = mic.gravar(INICIO_S + len(palavras) * INTERVALO_S + 1.0, avisos)
+    pcm = np.frombuffer(bruto, dtype=np.int16)
+    trechos = recortar(pcm, achar_falas(pcm))
+    print(f"   achei {len(trechos)} falas de {len(palavras)}.")
+    if len(trechos) < len(palavras) * 0.7:
+        print("   Poucas falas: fale um pouco mais alto ou mais perto do microfone.")
+    return trechos
+
+
+def _gravar_chamadas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int:
+    if vezes <= 0:
+        return 0
+    trechos = _gravar_falas(
+        mic,
+        [frase] * vezes,
+        f'1) A chamada: diga "{frase}" UMA vez a cada número que aparecer.',
+        "   Varie de vez em quando: normal, mais baixo, mais alto, com pressa, chamando de "
+        "longe.\n   Entre um número e outro, silêncio.",
+    )
+    for trecho in trechos:
+        ap.salvar_amostra(raiz, ap.POSITIVAS, "gravacao", trecho, {"alinhamento": "fim"})
+    return len(trechos)
+
+
+def _gravar_parecidas(mic: Microfone, raiz: Path, vezes: int, frase: str) -> int:
+    if vezes <= 0:
+        return 0
+    palavras = [PARECIDAS[i % len(PARECIDAS)] for i in range(vezes)]
+    trechos = _gravar_falas(
+        mic,
+        palavras,
+        f"2) Palavras parecidas: diga a palavra que aparecer, no mesmo tom da chamada. "
+        f'NÃO diga "{frase}".',
+        "   Isso ensina que uma palavra curta depois de silêncio não é a chamada.",
+    )
+    for trecho in trechos:
+        ap.salvar_amostra(
+            raiz, ap.NEGATIVAS, "gravacao_parecidas", trecho, {"alinhamento": "todas"}
+        )
+    return len(trechos)
 
 
 def _gravar_trechos(mic: Microfone, raiz: Path, segundos: int, origem: str, texto: str) -> int:
@@ -97,6 +187,16 @@ def _gravar_trechos(mic: Microfone, raiz: Path, segundos: int, origem: str, text
             salvos += 1
     print(f"   {salvos} trechos guardados.")
     return salvos
+
+
+def _dica(relatorio: ativacao_pessoal.Relatorio) -> str:
+    comando = r".\.venv\Scripts\python.exe -m jarvis.treinar_ativacao gravar"
+    if "poucas amostras" in relatorio.motivo or "chamadas" in relatorio.motivo:
+        return f"Grave mais chamadas: {comando} --parecidas 0 --fala 0 --tv 0"
+    return (
+        "Ele confundiu áudio sem a chamada com ela. Grave mais exemplos SEM a chamada: "
+        f"{comando} --vezes 0 --parecidas 30 --fala 120 --tv 180"
+    )
 
 
 def _treinar(raiz: Path) -> int:
@@ -119,7 +219,7 @@ def _treinar(raiz: Path) -> int:
     if relatorio.aprovado:
         print("Pronto: o Jarvis em uso troca para o modelo novo em até 30 segundos.")
         return 0
-    print("Ainda não deu para ativar. Grave mais chamadas (gravar --vezes 20 --fala 0 --tv 0).")
+    print("Ainda não deu para ativar. " + _dica(relatorio))
     return 1
 
 
@@ -157,19 +257,32 @@ def _relatorio(raiz: Path) -> int:
     return 0
 
 
+def _recomecar(raiz: Path) -> int:
+    """Guarda as amostras e o modelo atuais numa pasta ao lado (nada e apagado)."""
+    if not raiz.exists():
+        print("Não há amostras ainda.")
+        return 0
+    destino = raiz.parent / f"ativacao-antiga-{datetime.now():%Y%m%d-%H%M%S}"
+    raiz.rename(destino)
+    print(f"As amostras antigas foram para {destino}. Pode gravar do zero.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m jarvis.treinar_ativacao",
         description="Treina a palavra de ativação com a voz do senhor (tudo fica no PC).",
     )
     sub = parser.add_subparsers(dest="comando", required=True)
-    gravar = sub.add_parser("gravar", help="grava chamadas, fala e TV; depois treina")
+    gravar = sub.add_parser("gravar", help="grava chamadas, parecidas, fala e TV; depois treina")
     gravar.add_argument("--frase", default="Jarvis", help="como o senhor chama (padrão: Jarvis)")
-    gravar.add_argument("--vezes", type=int, default=30, help="quantas chamadas gravar")
-    gravar.add_argument("--fala", type=int, default=60, help="segundos de fala normal sua")
-    gravar.add_argument("--tv", type=int, default=120, help="segundos de TV ligada")
+    gravar.add_argument("--vezes", type=int, default=40, help="quantas chamadas gravar")
+    gravar.add_argument("--parecidas", type=int, default=30, help="quantas palavras parecidas")
+    gravar.add_argument("--fala", type=int, default=120, help="segundos da sua fala normal")
+    gravar.add_argument("--tv", type=int, default=180, help="segundos de TV ligada")
     sub.add_parser("treinar", help="treina de novo com as amostras juntadas")
     sub.add_parser("relatorio", help="mostra amostras, jeito de chamar e o último treino")
+    sub.add_parser("recomecar", help="guarda as amostras atuais de lado e começa do zero")
     parser.add_argument("--pasta", type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     raiz = args.pasta or ap.pasta_padrao()
@@ -178,23 +291,26 @@ def main(argv: list[str] | None = None) -> int:
         return _relatorio(raiz)
     if args.comando == "treinar":
         return _treinar(raiz)
+    if args.comando == "recomecar":
+        return _recomecar(raiz)
     print("Feche o Jarvis antes (ele usa o mesmo microfone). As gravações ficam só neste PC.")
     mic = Microfone()
     try:
-        _gravar_chamadas(mic, raiz, max(1, min(args.vezes, 200)), args.frase)
+        _gravar_chamadas(mic, raiz, max(0, min(args.vezes, 200)), args.frase)
+        _gravar_parecidas(mic, raiz, max(0, min(args.parecidas, 200)), args.frase)
         _gravar_trechos(
             mic,
             raiz,
             max(0, min(args.fala, 600)),
             "gravacao_fala",
-            f'2) Sua fala SEM dizer "{args.frase}": leia algo em voz alta ou converse',
+            f'3) Sua fala SEM dizer "{args.frase}": leia algo em voz alta ou converse',
         )
         _gravar_trechos(
             mic,
             raiz,
             max(0, min(args.tv, 1200)),
             "gravacao_tv",
-            "3) Ligue a TV (jornal, filme, documentário) e fique em silêncio",
+            "4) Ligue a TV (jornal, filme, documentário) e fique em silêncio",
         )
     finally:
         mic.fechar()

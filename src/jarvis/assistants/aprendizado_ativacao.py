@@ -56,7 +56,11 @@ TAXA = 16_000
 CLIP_S = 3.0
 CLIP_BYTES = int(TAXA * CLIP_S) * 2
 QUADRO = 1280  # amostras por quadro de 80 ms
-PRIMEIRA_JANELA = 18  # antes disso a janela ainda tem o "enchimento" do extrator
+PRIMEIRA_JANELA = 4  # as primeiras janelas misturam o ambiente repetido com o trecho
+PREPARO_S = 2.0  # ambiente dado ao extrator antes do trecho (a janela tem 1,28 s)
+CACHE = ".j2.npy"  # janelas calculadas (o nome muda quando o jeito de calcular muda)
+CACHE_INVERTIDA = ".inv.j2.npy"
+PESO_INVERTIDA = 1.5
 
 POSITIVAS = "positivas"
 NEGATIVAS = "negativas"
@@ -68,6 +72,7 @@ PESOS_ORIGEM: dict[str, float] = {
     "gravacao": 2.0,
     "gravacao_fala": 2.0,
     "gravacao_tv": 2.0,
+    "gravacao_parecidas": 2.0,
     "senhor": 2.0,
     "repetiu": 1.5,
     "ignorada": 1.0,
@@ -76,7 +81,9 @@ PESOS_ORIGEM: dict[str, float] = {
     "fundo": 1.0,
     "fala_apos": 1.0,
 }
-ORIGENS_FORTES = frozenset({"gravacao", "gravacao_fala", "gravacao_tv", "senhor"})
+ORIGENS_FORTES = frozenset(
+    {"gravacao", "gravacao_fala", "gravacao_tv", "gravacao_parecidas", "senhor"}
+)
 
 REPETIU_S = 8.0  # quase-disparo ate este tempo antes de uma ativacao = chamada perdida
 AVALIAR_S = 180.0  # "nao te chamei" vale para a ativacao dos ultimos 3 minutos
@@ -137,6 +144,12 @@ class Extrator:
         from jarvis.assistants import ativacao_pessoal
 
         self._af.reset()
+        # Ao vivo, antes de qualquer som ja tem audio da sala no extrator. Aqui o extrator
+        # comeca "cheio de ruido sintetico": antes do trecho entra o som mais quieto dele
+        # mesmo (o ambiente), para a chamada no comeco do trecho nao virar uma janela estranha.
+        ambiente = _ambiente(pcm)
+        for inicio in range(0, len(ambiente) - QUADRO + 1, QUADRO):
+            self._af(ambiente[inicio : inicio + QUADRO])
         saida = []
         for inicio in range(0, len(pcm) - QUADRO + 1, QUADRO):
             self._af(pcm[inicio : inicio + QUADRO])
@@ -144,6 +157,18 @@ class Extrator:
         if not saida:
             return np.zeros((0, ativacao_pessoal.QUADROS, ativacao_pessoal.DIM), np.float32)
         return np.stack(saida).astype(np.float32)
+
+
+def _ambiente(pcm: np.ndarray, segundos: float = PREPARO_S) -> np.ndarray:
+    """Os quadros mais quietos do trecho, repetidos ate ``segundos`` (o som da sala)."""
+    quadros = len(pcm) // QUADRO
+    total = int(segundos * TAXA / QUADRO)
+    if quadros == 0:
+        return np.zeros(total * QUADRO, np.int16)
+    blocos = pcm[: quadros * QUADRO].reshape(quadros, QUADRO)
+    rms = np.sqrt(np.mean(blocos.astype(np.float32) ** 2, axis=1))
+    quietos = blocos[np.argsort(rms)[: max(1, quadros // 4)]]
+    return np.resize(quietos, (total, QUADRO)).reshape(-1).astype(np.int16)
 
 
 def fim_da_fala(pcm: np.ndarray) -> int:
@@ -212,7 +237,13 @@ def salvar_amostra(
 
 
 def _arquivos_da_amostra(wav: Path) -> list[Path]:
-    return [wav, wav.with_suffix(".json"), wav.with_suffix(".npy")]
+    return [
+        wav,
+        wav.with_suffix(".json"),
+        wav.with_suffix(".npy"),
+        wav.with_suffix(CACHE),
+        wav.with_suffix(CACHE_INVERTIDA),
+    ]
 
 
 def mover_amostra(wav: Path, rotulo: str, origem: str) -> Path:
@@ -226,13 +257,13 @@ def mover_amostra(wav: Path, rotulo: str, origem: str) -> Path:
     meta["alinhamento"] = "todas" if rotulo == NEGATIVAS else "fim"
     if novo != wav:
         os.replace(wav, novo)
-        for velho in (wav.with_suffix(".json"), wav.with_suffix(".npy")):
+        for velho in _arquivos_da_amostra(wav)[1:]:
             if velho.exists():
                 velho.unlink()
     else:  # mesmo rotulo (o senhor confirmou): so a origem e o cache mudam
-        cache = wav.with_suffix(".npy")
-        if cache.exists():
-            cache.unlink()
+        for cache in _arquivos_da_amostra(wav)[2:]:
+            if cache.exists():
+                cache.unlink()
     novo.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
     return novo
 
@@ -276,11 +307,12 @@ def treinar_pasta(
     extrator = extrator or Extrator()
     grupos: dict[str, list[np.ndarray]] = {POSITIVAS: [], NEGATIVAS: []}
     pesos: dict[str, list[float]] = {POSITIVAS: [], NEGATIVAS: []}
-    audios_negativos: list[np.ndarray] = []
+    audios_negativos: list[Path | None] = []
+    invertidas: list[np.ndarray] = []
     for rotulo in grupos:
         for wav in sorted((raiz / "amostras" / rotulo).glob("*.wav")):
             meta = _ler_meta(wav)
-            cache = wav.with_suffix(".npy")
+            cache = wav.with_suffix(CACHE)
             try:
                 if cache.exists() and cache.stat().st_mtime >= wav.stat().st_mtime:
                     selecionadas = np.load(cache, allow_pickle=False)
@@ -295,12 +327,22 @@ def treinar_pasta(
             pesos[rotulo].append(PESOS_ORIGEM.get(str(meta.get("origem")), 1.0))
             if rotulo == NEGATIVAS:
                 audios_negativos.append(wav)
+            else:
+                invertida = _invertida(wav, extrator)
+                if invertida is not None:
+                    invertidas.append(invertida)
+    # A chamada de tras para frente: mesma voz, mesmo volume, mesmo silencio em volta, mas
+    # sem a palavra. Sem isso o modelo aprende "qualquer palavra curta depois de silencio".
+    grupos[NEGATIVAS].extend(invertidas)
+    pesos[NEGATIVAS].extend([PESO_INVERTIDA] * len(invertidas))
+    audios_negativos.extend([None] * len(invertidas))
 
     # Ao vivo o audio e continuo: a janela pega o fim de um som e o comeco de outro (corte de
     # cena na TV, alguem comeca a falar). Os negativos emendados ensinam essas passagens; sao
     # montados so com os negativos que ficaram no treino (nada da validacao vaza).
     def emendados(indices: list[int]) -> list[np.ndarray]:
-        return _negativos_emendados([audios_negativos[i] for i in indices], extrator)
+        wavs = [w for w in (audios_negativos[i] for i in indices) if w is not None]
+        return _negativos_emendados(wavs, extrator)
 
     modelo, relatorio = ativacao_pessoal.treinar(
         grupos[POSITIVAS],
@@ -316,6 +358,21 @@ def treinar_pasta(
             os.replace(atual, raiz / "modelo_pessoal.anterior.npz")
         modelo.salvar(atual)
     return modelo, relatorio
+
+
+def _invertida(wav: Path, extrator: Extrator) -> np.ndarray | None:
+    """Janelas da chamada invertida no tempo (negativo gerado da propria chamada)."""
+    cache = wav.with_suffix(CACHE_INVERTIDA)
+    try:
+        if cache.exists() and cache.stat().st_mtime >= wav.stat().st_mtime:
+            return np.load(cache, allow_pickle=False)
+        pcm = ler_wav(wav)[::-1].copy()
+        janelas = selecionar(extrator.janelas(pcm), pcm, {"alinhamento": "todas"})
+        np.save(cache, janelas, allow_pickle=False)
+        return janelas
+    except (OSError, ValueError, EOFError):
+        logger.warning("não consegui inverter a amostra %s", wav.name, exc_info=True)
+        return None
 
 
 def _negativos_emendados(
