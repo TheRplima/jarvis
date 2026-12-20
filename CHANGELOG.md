@@ -73,6 +73,8 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   o hey_jarvis costuma ter só 1 quadro alto quando o senhor fala); (4) bip curto ao
   ouvir a palavra (`JARVIS_BIP_ATIVACAO`); (5) regra no prompt para ficar calado com fala que
   não é com ele (TV, vídeo); (6) a nota de cada disparo e quase-disparo vai para o log.
+  (7) queda de internet em espera (ninguém conversando) reconecta calada: o aviso fica só na
+  tela, sem voz e sem abrir a janela (antes ele avisava em voz e ouvia a TV em seguida).
 
 - **Quedas a cada 10 minutos e em espera**: o Google encerra cada conexão Live por volta de
   10 min (avisa com GoAway) e fecha por inatividade depois de ~2 min sem nada do cliente. O

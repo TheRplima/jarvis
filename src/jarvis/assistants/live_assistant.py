@@ -458,6 +458,9 @@ class LiveAssistant:
             return 0.0
         _print_safe(f"(Jarvis: {avisos.TEXTO_INTERNET})")
         self._notify_optional("on_transcript", "sistema", avisos.TEXTO_INTERNET)
+        if self._em_espera():  # ninguem conversando: o aviso fica so na tela
+            logger.info("queda em espera: aviso de internet so na tela")
+            return 0.0
         pcm = avisos.pcm_aviso("internet", self.settings.voice, self.avisos_dir)
         if pcm is None or self.audio is None:
             return 0.0
@@ -521,7 +524,11 @@ class LiveAssistant:
                 ),
                 timeout=CONNECT_TIMEOUT_S,
             )
-            if self.failures:  # voltou de uma queda: ele mesmo avisa, em voz
+            if self.failures and self._em_espera():
+                # Palavra de ativacao em espera (ninguem conversando): volta calado. Avisar em
+                # voz abria a janela e o Jarvis ouvia a TV como se fosse o senhor.
+                logger.info("reconectado apos %d queda(s), em silencio (em espera)", self.failures)
+            elif self.failures:  # voltou de uma queda no meio da conversa: avisa em voz
                 await _enviar_texto(session, RECONNECT_NOTICE)
                 self._chamar_ativacao()  # ele avisa em voz: o senhor pode responder
                 self._arm_reply_deadline()  # texto enviado: espera a resposta dele
@@ -823,6 +830,14 @@ class LiveAssistant:
             self._ativacao_chamada = False
             ativacao.chamar()
         return ativacao
+
+    def _em_espera(self) -> bool:
+        """Palavra de ativacao ligada e janela fechada: ninguem esta conversando com ele."""
+        if not self.settings.palavra_ativacao or self._detector_falhou:
+            return False
+        if self._ativacao is not None:
+            return not self._ativacao.acordado
+        return not self._ativacao_acordada
 
     def _chamar_ativacao(self) -> None:
         """O Jarvis puxou conversa: com a palavra de ativacao, abre a janela para a resposta.
