@@ -92,7 +92,9 @@ def build_system_prompt(
         "narracao de documentario, fala de novela ou jornal, dialogo de filme, frase solta sem "
         "sentido de pedido), NAO responda e NAO use nenhuma ferramenta: fique em silencio. Nunca "
         "comente, resuma nem pesquise o que esta passando na TV sem o senhor pedir com clareza. "
-        "Na duvida, fique em silencio.\n"
+        "Na duvida, fique em silencio. Se o senhor disser que nao te chamou (\"nao te chamei\", "
+        "\"foi a TV\"), chame avaliar_ativacao com foi_comigo=false e responda so \"Entendido, "
+        "senhor.\"\n"
         if palavra_ativacao
         else ""
     )

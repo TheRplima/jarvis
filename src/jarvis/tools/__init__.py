@@ -22,6 +22,7 @@ from jarvis.memoria import Memoria, localizar_vault
 from jarvis.tools import agenda_tools, permissoes
 from jarvis.tools.agenda_tools import AgendaTools
 from jarvis.tools.app_tools import AppTools
+from jarvis.tools.ativacao_tools import AtivacaoTools
 from jarvis.tools.camera_tools import CameraTools
 from jarvis.tools.casa_tools import CasaTools
 from jarvis.tools.conteudo_externo import GuardaConteudoExterno
@@ -173,6 +174,7 @@ class ToolRegistry:
             AgendaTools(self._conferir_agendamento),
             DesfazerTools(self._conferir_desfazer),
             MemoriaTools(self._memoria),
+            AtivacaoTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

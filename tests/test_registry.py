@@ -62,6 +62,7 @@ EXPECTED_NAMES = [
     "memoria_lembrar",
     "memoria_consultar",
     "memoria_esquecer",
+    "avaliar_ativacao",
 ]
 
 

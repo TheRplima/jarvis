@@ -234,6 +234,12 @@ class Settings:
     janela_conversa_s: float = 15.0
     teto_conversa_s: float = 120.0
     bip_ativacao: bool = True  # bip curto quando ouve a palavra
+    # Modelo pessoal (veja jarvis.assistants.aprendizado_ativacao): aprende a chamada do senhor
+    # com o uso. Modo "pessoal" = ele decide sozinho (so "Jarvis"); "verificar" = o modelo
+    # pronto dispara e o pessoal confirma. Limiar 0 = o que o treino escolheu.
+    aprender_ativacao: bool = True
+    modo_ativacao: str = "pessoal"
+    limiar_pessoal: float = 0.0
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
@@ -344,6 +350,11 @@ class Settings:
             ativacao = prefs.get(preferencias.CHAVE_ATIVACAO) is True
         bip_env = fontes.valor("JARVIS_BIP_ATIVACAO")
         bip = bip_env.lower() in _YES if bip_env else cls.bip_ativacao
+        aprender_env = fontes.valor("JARVIS_APRENDER_ATIVACAO")
+        aprender = aprender_env.lower() in _YES if aprender_env else cls.aprender_ativacao
+        modo_ativacao = fontes.valor("JARVIS_ATIVACAO_MODO", cls.modo_ativacao).strip().lower()
+        if modo_ativacao not in ("pessoal", "verificar"):
+            modo_ativacao = cls.modo_ativacao
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -376,6 +387,9 @@ class Settings:
                 "JARVIS_TETO_CONVERSA_S", cls.teto_conversa_s, 30.0, 1800.0
             ),
             bip_ativacao=bip,
+            aprender_ativacao=aprender,
+            modo_ativacao=modo_ativacao,
+            limiar_pessoal=fontes.decimal("JARVIS_LIMIAR_PESSOAL", cls.limiar_pessoal, 0.0, 0.95),
             personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),

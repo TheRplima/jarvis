@@ -82,6 +82,8 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "current_time": None,
         # desfazer: sempre liberado; a acao de VOLTA confere a permissao dela na hora
         "desfazer": None,
+        # so marca uma amostra de audio guardada na pasta do Jarvis (aprendizado da ativacao)
+        "avaliar_ativacao": None,
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
@@ -181,6 +183,7 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "nexus_consultar": "consultar o Nexus",
         "casa_controlar": "controlar a casa",
         "desfazer": "desfazer a última ação",
+        "avaliar_ativacao": "marcar se a palavra de ativação foi com o senhor",
         "memoria_lembrar": "guardar fatos na memória",
         "memoria_consultar": "consultar a memória",
         "memoria_esquecer": "esquecer fatos da memória",
