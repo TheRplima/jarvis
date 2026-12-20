@@ -89,6 +89,7 @@ NOVAS_PARA_TREINAR = 25
 TREINO_INTERVALO_S = 600.0
 MAX_POR_PASTA = 1_500
 MAX_TEXTO = 120
+SEGUIDAS_VALIDACAO = 2  # igual ao detector no modo pessoal (ativacao.SEGUIDAS_PESSOAL)
 MAX_EMENDADOS = 400  # negativos emendados por treino (custo de CPU do treino)
 
 
@@ -221,13 +222,18 @@ def mover_amostra(wav: Path, rotulo: str, origem: str) -> Path:
     novo = destino_pasta / wav.name
     meta = _ler_meta(wav)
     meta.update({"rotulo": rotulo, "origem": origem})
-    if rotulo == NEGATIVAS:
-        meta["alinhamento"] = "todas"
-    os.replace(wav, novo)
+    # Amostra de ativacao: a chamada esta no fim do trecho; negativo usa o trecho todo.
+    meta["alinhamento"] = "todas" if rotulo == NEGATIVAS else "fim"
+    if novo != wav:
+        os.replace(wav, novo)
+        for velho in (wav.with_suffix(".json"), wav.with_suffix(".npy")):
+            if velho.exists():
+                velho.unlink()
+    else:  # mesmo rotulo (o senhor confirmou): so a origem e o cache mudam
+        cache = wav.with_suffix(".npy")
+        if cache.exists():
+            cache.unlink()
     novo.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
-    for velho in (wav.with_suffix(".json"), wav.with_suffix(".npy")):
-        if velho.exists():
-            velho.unlink()
     return novo
 
 
@@ -289,13 +295,20 @@ def treinar_pasta(
             pesos[rotulo].append(PESOS_ORIGEM.get(str(meta.get("origem")), 1.0))
             if rotulo == NEGATIVAS:
                 audios_negativos.append(wav)
+
     # Ao vivo o audio e continuo: a janela pega o fim de um som e o comeco de outro (corte de
-    # cena na TV, alguem comeca a falar). Os negativos emendados ensinam essas passagens.
-    for trecho in _negativos_emendados(audios_negativos, extrator):
-        grupos[NEGATIVAS].append(trecho)
-        pesos[NEGATIVAS].append(1.0)
+    # cena na TV, alguem comeca a falar). Os negativos emendados ensinam essas passagens; sao
+    # montados so com os negativos que ficaram no treino (nada da validacao vaza).
+    def emendados(indices: list[int]) -> list[np.ndarray]:
+        return _negativos_emendados([audios_negativos[i] for i in indices], extrator)
+
     modelo, relatorio = ativacao_pessoal.treinar(
-        grupos[POSITIVAS], grupos[NEGATIVAS], pesos[POSITIVAS], pesos[NEGATIVAS]
+        grupos[POSITIVAS],
+        grupos[NEGATIVAS],
+        pesos[POSITIVAS],
+        pesos[NEGATIVAS],
+        seguidas=SEGUIDAS_VALIDACAO,
+        extras=emendados,
     )
     if modelo is not None and salvar:
         atual = raiz / ARQUIVO_MODELO

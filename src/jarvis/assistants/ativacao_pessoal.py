@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -207,12 +208,25 @@ def _nota_por_trecho(modelo: ModeloPessoal, trechos: list[np.ndarray]) -> np.nda
     return np.array([float(modelo.notas(t).max()) if len(t) else 0.0 for t in trechos])
 
 
+def _nota_de_chamada(modelo: ModeloPessoal, trechos: list[np.ndarray], seguidas: int) -> np.ndarray:
+    """Nota que a chamada alcanca em ``seguidas`` janelas SEGUIDAS, como o detector exige
+    ao vivo (uma janela alta sozinha nao conta como reconhecida)."""
+    saida = []
+    for trecho in trechos:
+        notas = modelo.notas(trecho) if len(trecho) else np.zeros(1)
+        k = min(max(1, seguidas), len(notas))
+        saida.append(max(float(notas[i : i + k].min()) for i in range(len(notas) - k + 1)))
+    return np.array(saida)
+
+
 def treinar(
     positivos: list[np.ndarray],
     negativos: list[np.ndarray],
     peso_positivos: list[float] | None = None,
     peso_negativos: list[float] | None = None,
     semente: int = 7,
+    seguidas: int = 2,
+    extras: Callable[[list[int]], list[np.ndarray]] | None = None,
 ) -> tuple[ModeloPessoal | None, Relatorio]:
     """Treina e valida o modelo pessoal.
 
@@ -221,16 +235,24 @@ def treinar(
         negativos: um array ``(janelas, 16, 96)`` por trecho sem a chamada.
         peso_positivos/peso_negativos: confianca de cada trecho (gravacao guiada e marcacao
             do senhor valem mais que rotulo deduzido pelo uso).
+        seguidas: janelas seguidas acima do limiar para a validacao contar uma chamada como
+            reconhecida (o mesmo que o detector exige no modo pessoal).
+        extras: recebe os indices (em ``negativos``) que ficaram no TREINO e devolve
+            negativos derivados so deles (ex.: audios emendados). Assim nada da validacao
+            vaza para o treino por meio dos derivados.
 
     Returns:
         ``(modelo, relatorio)``; modelo None quando faltam amostras ou a validacao reprovou.
     """
-    positivos = [p for p in positivos if len(p)]
-    negativos = [n for n in negativos if len(n)]
     peso_positivos = peso_positivos or [1.0] * len(positivos)
     peso_negativos = peso_negativos or [1.0] * len(negativos)
-    peso_positivos = peso_positivos[: len(positivos)]
-    peso_negativos = peso_negativos[: len(negativos)]
+    usados_p = [i for i, p in enumerate(positivos) if len(p)]
+    usados_n = [i for i, n in enumerate(negativos) if len(n)]
+    positivos = [positivos[i] for i in usados_p]
+    peso_positivos = [peso_positivos[i] for i in usados_p]
+    originais_n = usados_n  # indice no "negativos" de quem chamou (para os extras)
+    negativos = [negativos[i] for i in usados_n]
+    peso_negativos = [peso_negativos[i] for i in usados_n]
     rel = Relatorio(False, "", len(positivos), len(negativos))
     if len(positivos) < MIN_POSITIVOS or len(negativos) < MIN_NEGATIVOS:
         rel.motivo = (
@@ -245,16 +267,20 @@ def treinar(
     corte_n = max(8, len(negativos) // 5)
     val_p, tre_p = ordem_p[:corte_p], ordem_p[corte_p:]
     val_n, tre_n = ordem_n[:corte_n], ordem_n[corte_n:]
+    extras_treino = extras([originais_n[i] for i in tre_n]) if extras else []
     pesos, vies, media, desvio = _modelo_de(
         [positivos[i] for i in tre_p],
-        [negativos[i] for i in tre_n],
+        [negativos[i] for i in tre_n] + extras_treino,
         [peso_positivos[i] for i in tre_p],
-        [peso_negativos[i] for i in tre_n],
+        [peso_negativos[i] for i in tre_n] + [1.0] * len(extras_treino),
         gerador,
     )
     provisorio = ModeloPessoal(pesos, vies, media, desvio, LIMIAR_MIN)
-    notas_p = _nota_por_trecho(provisorio, [positivos[i] for i in val_p])
-    notas_n = _nota_por_trecho(provisorio, [negativos[i] for i in val_n])
+    notas_p = _nota_de_chamada(provisorio, [positivos[i] for i in val_p], seguidas)
+    # Os derivados da validacao (emendados so entre si) tambem sao validacao: as passagens de
+    # um som para outro sao onde o modelo mais erra ao vivo.
+    extras_val = extras([originais_n[i] for i in val_n]) if extras else []
+    notas_n = _nota_por_trecho(provisorio, [negativos[i] for i in val_n] + extras_val)
     # Limiar: acima de quase todo negativo da validacao, nunca abaixo de 0,5.
     limiar = float(np.clip(float(notas_n.max()) + FOLGA_LIMIAR, LIMIAR_MIN, LIMIAR_MAX))
     rel.limiar = limiar
@@ -267,9 +293,24 @@ def treinar(
         rel.motivo = "disparou demais em áudio sem a chamada"
         return None, rel
     # Aprovado: refaz com TODAS as amostras e o limiar escolhido.
+    extras_todos = extras(list(originais_n)) if extras else []
     pesos, vies, media, desvio = _modelo_de(
-        positivos, negativos, peso_positivos, peso_negativos, gerador
+        positivos,
+        negativos + extras_todos,
+        peso_positivos,
+        peso_negativos + [1.0] * len(extras_todos),
+        gerador,
     )
+    # O modelo final e outro (treinou com tudo): o limiar tambem fica acima de todo negativo
+    # que ele ja viu, e ele ainda precisa reconhecer as chamadas com esse limiar.
+    final = ModeloPessoal(pesos, vies, media, desvio, limiar)
+    teto_n = float(_nota_por_trecho(final, negativos + extras_todos).max())
+    limiar = float(np.clip(max(limiar, teto_n + FOLGA_LIMIAR), LIMIAR_MIN, LIMIAR_MAX))
+    rel.limiar = limiar
+    acerto_final = float((_nota_de_chamada(final, positivos, seguidas) >= limiar).mean())
+    if acerto_final < MIN_ACERTO:
+        rel.motivo = "com o limiar seguro, reconheceu poucas chamadas (precisa de mais gravações)"
+        return None, rel
     rel.aprovado = True
     rel.motivo = "modelo pessoal pronto"
     info = {

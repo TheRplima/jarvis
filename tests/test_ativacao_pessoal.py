@@ -422,3 +422,58 @@ def test_config_do_modelo_pessoal(monkeypatch: Any, tmp_path: Path) -> None:
     assert lido.limiar_pessoal == pytest.approx(0.8)
     monkeypatch.setenv("JARVIS_ATIVACAO_MODO", "qualquer")
     assert Settings.from_env(env_file=tmp_path / "nao_existe.env").modo_ativacao == "pessoal"
+
+
+# --------------------------------------------------------------------------- revisao do PR
+def test_confirmar_positivo_mantem_os_dados_da_amostra(tmp_path: Path) -> None:
+    relogio = Relogio()
+    col = _coletor(tmp_path, relogio)
+    col.disparo(_audio(), {"nota": 0.9})
+    relogio.agora += 1.0
+    col.fala("que horas são", None)
+    col.resposta()
+    col.dormiu()
+    col.avaliar(True)  # ja era positivo: mesmo lugar
+    pos = _amostras(col.raiz, ap.POSITIVAS)
+    assert [(p["origem"], p["alinhamento"]) for p in pos] == [("senhor", "fim")]
+
+
+def test_negativo_corrigido_para_positivo_volta_ao_alinhamento_da_chamada(
+    tmp_path: Path,
+) -> None:
+    relogio = Relogio()
+    col = _coletor(tmp_path, relogio)
+    col.disparo(_audio(), {})
+    col.dormiu()  # ninguem falou: negativo, trecho todo
+    assert _amostras(col.raiz, ap.NEGATIVAS)[0]["alinhamento"] == "todas"
+    col.avaliar(True)
+    pos = _amostras(col.raiz, ap.POSITIVAS)
+    assert [(p["origem"], p["alinhamento"]) for p in pos] == [("senhor", "fim")]
+    assert _amostras(col.raiz, ap.NEGATIVAS) == []
+
+
+def test_extras_so_saem_dos_negativos_do_treino() -> None:
+    negativos = _trechos(80, -1.0, 2)
+    pedidos: list[list[int]] = []
+
+    def extras(indices: list[int]) -> list[Any]:
+        pedidos.append(sorted(indices))
+        return [negativos[i] for i in indices[:5]]
+
+    P.treinar(_trechos(30, 1.0, 1), negativos, extras=extras)
+    treino, validacao, todos = pedidos
+    assert todos == list(range(80))
+    assert 0 < len(treino) < 80  # a validacao ficou de fora
+    assert not set(treino) & set(validacao)
+    assert sorted(treino + validacao) == todos
+
+
+def test_validacao_exige_janelas_seguidas() -> None:
+    modelo, _ = P.treinar(_trechos(30, 1.0, 1), _trechos(80, -1.0, 2))
+    assert modelo is not None
+    alto, baixo = np.full(FORMA, 1.0), np.full(FORMA, -1.0)
+    isolada = np.stack([baixo, alto, baixo]).astype(np.float32)
+    seguidas = np.stack([baixo, alto, alto]).astype(np.float32)
+    notas = P._nota_de_chamada(modelo, [isolada, seguidas], 2)
+    assert notas[0] < 0.5 < notas[1]
+    assert P._nota_de_chamada(modelo, [isolada], 1)[0] > 0.5
