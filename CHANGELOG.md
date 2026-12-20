@@ -64,6 +64,15 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Corrigido
 
+- **Palavra de ativação disparando com a TV**: um disparo falso virava 15 minutos de conversa
+  com a TV (pesquisas sobre o documentário). Agora: (1) a resposta do Google ao resto de áudio
+  quando a janela fecha não reabre a janela (era a reativação em cadeia); só lembrete,
+  reconexão e o botão da tela acordam sem a palavra; (2) a janela tem teto
+  (`JARVIS_TETO_CONVERSA_S`, padrão 120 s; dizer a palavra de novo renova); (3) limiar padrão
+  0,7 e 2 quadros de 80 ms seguidos acima dele (`JARVIS_ATIVACAO_SEGUIDAS`); (4) bip curto ao
+  ouvir a palavra (`JARVIS_BIP_ATIVACAO`); (5) regra no prompt para ficar calado com fala que
+  não é com ele (TV, vídeo); (6) a nota de cada disparo e quase-disparo vai para o log.
+
 - **Quedas a cada 10 minutos e em espera**: o Google encerra cada conexão Live por volta de
   10 min (avisa com GoAway) e fecha por inatividade depois de ~2 min sem nada do cliente. O
   Jarvis tratava as duas como queda de internet e falava o aviso de reconexão. Agora ele guarda

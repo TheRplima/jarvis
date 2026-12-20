@@ -18,7 +18,12 @@ from google.genai import types
 
 from jarvis import avisos, mudo, tela
 from jarvis.assistants import buffer_fala
-from jarvis.assistants.ativacao import DetectorOpenWakeWord, ErroAtivacao, PortaoAtivacao
+from jarvis.assistants.ativacao import (
+    DetectorOpenWakeWord,
+    ErroAtivacao,
+    PortaoAtivacao,
+    tocar_bip,
+)
 from jarvis.assistants.audio import CHUNK, MIC_MIME_TYPE, MIC_RATE, SPEAKER_RATE, AudioIO
 from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice
 from jarvis.assistants.observer import AssistantObserver, NullObserver, pcm_level
@@ -264,6 +269,7 @@ class LiveAssistant:
         self._detector_falhou = False
         self._ativacao: PortaoAtivacao | None = None
         self._ativacao_acordada = False  # janela aberta quando a sessao anterior terminou
+        self._ativacao_chamada = False  # ele puxou conversa antes de o portao existir
         # Retomada de sessao: handle mais recente dado pelo Google e o pedido de renovacao.
         self._handle_retomada: str | None = None
         self._renovar_ate: float | None = None
@@ -296,6 +302,7 @@ class LiveAssistant:
             self.settings.idioma,
             self.settings.personalidade,
             memoria_do_registro(self.registry),
+            palavra_ativacao=self.settings.palavra_ativacao,
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)
@@ -516,6 +523,7 @@ class LiveAssistant:
             )
             if self.failures:  # voltou de uma queda: ele mesmo avisa, em voz
                 await _enviar_texto(session, RECONNECT_NOTICE)
+                self._chamar_ativacao()  # ele avisa em voz: o senhor pode responder
                 self._arm_reply_deadline()  # texto enviado: espera a resposta dele
                 logger.info("reconectado apos %d queda(s)", self.failures)
             else:
@@ -630,6 +638,7 @@ class LiveAssistant:
                 else:
                     pedido = LEMBRETE_PEDIDO.format(fala=fala)
                 await _enviar_texto(session, pedido)
+                self._chamar_ativacao()  # lembrete em voz: o senhor pode responder
                 enviado = True
             finally:
                 if not enviado:  # a sessao caiu antes: anuncia na proxima
@@ -714,8 +723,18 @@ class LiveAssistant:
                         portao.reiniciar()
                 if ativacao is not None:
                     pedacos, evento = await asyncio.to_thread(ativacao.processar, ouvido, pedacos)
-                    if evento == "acordou":
-                        logger.info("palavra de ativação: ouvindo")
+                    if evento in ("acordou", "renovou"):
+                        logger.info(
+                            "palavra de ativação: %s (nota %s)",
+                            "ouvindo" if evento == "acordou" else "ouvida de novo",
+                            "?" if ativacao.nota is None else f"{ativacao.nota:.2f}",
+                        )
+                        if self.settings.bip_ativacao:
+                            tocar_bip()
+                        if evento == "acordou":
+                            self._notify_optional("on_state", "listening")
+                    elif evento == "chamado":
+                        logger.info("palavra de ativação: ouvindo (o Jarvis puxou conversa)")
                         self._notify_optional("on_state", "listening")
                     elif evento == "dormiu":
                         await self._ativacao_dormiu(session, ativacao)
@@ -771,22 +790,27 @@ class LiveAssistant:
                     DetectorOpenWakeWord,
                     self.settings.modelo_ativacao,
                     self.settings.limiar_ativacao,
+                    self.settings.seguidas_ativacao,
                 )
             except ErroAtivacao as erro:
                 self._detector_falhou = True
                 logger.error("palavra de ativação desligada: %s", erro)
                 return None
             logger.info(
-                "palavra de ativação ligada (modelo %s, limiar %.2f, janela %.0f s)",
+                "palavra de ativação ligada (modelo %s, limiar %.2f, %d quadros seguidos, "
+                "janela %.0f s, teto %.0f s)",
                 self.settings.modelo_ativacao,
                 self.settings.limiar_ativacao,
+                self.settings.seguidas_ativacao,
                 self.settings.janela_conversa_s,
+                self.settings.teto_conversa_s,
             )
         ativacao = PortaoAtivacao(
             self._detector,
             CHUNK / MIC_RATE,
             janela_s=self.settings.janela_conversa_s,
             ocupado=self._ocupado_na_conversa,
+            teto_s=self.settings.teto_conversa_s,
             relogio=self._clock,
         )
         self._ultimo_envio = self._clock()
@@ -795,7 +819,23 @@ class LiveAssistant:
         else:
             ativacao.dormir()
             self._notify_optional("on_state", "idle")
+        if self._ativacao_chamada:  # ele ja avisou algo em voz (ex.: reconexao)
+            self._ativacao_chamada = False
+            ativacao.chamar()
         return ativacao
+
+    def _chamar_ativacao(self) -> None:
+        """O Jarvis puxou conversa: com a palavra de ativacao, abre a janela para a resposta.
+
+        So isso acorda sem a palavra. A resposta do Google ao resto de audio que chegou quando
+        a janela fechou nao reabre nada (era o que encadeava conversas com a TV).
+        """
+        if not self.settings.palavra_ativacao:
+            return
+        if self._ativacao is not None:
+            self._ativacao.chamar()
+        else:
+            self._ativacao_chamada = True
 
     async def _ativacao_dormiu(
         self, session: Any, ativacao: PortaoAtivacao, desligar: bool = False
@@ -1192,6 +1232,7 @@ class LiveAssistant:
                 video=types.Blob(data=imagem.dados, mime_type=imagem.mime)
             )
             await _enviar_texto(session, PEDIDO_TELA_BOTAO)
+            self._chamar_ativacao()  # botao da tela: o senhor pode comentar sem a palavra
         except Exception:  # noqa: BLE001 - sessao caiu no meio
             logger.exception("nao consegui enviar a imagem da tela (botao)")
             return False, MSG_TELA_FALHA_ENVIO

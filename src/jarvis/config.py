@@ -227,8 +227,13 @@ class Settings:
     # jarvis.assistants.ativacao). Modelo: nome pronto do openWakeWord ou caminho de um .onnx.
     palavra_ativacao: bool = False
     modelo_ativacao: str = "hey_jarvis"
-    limiar_ativacao: float = 0.5
+    # Contra disparo pela TV: nota minima, quadros de 80 ms seguidos acima dela e teto de
+    # cada janela de conversa (fecha na primeira pausa depois disso).
+    limiar_ativacao: float = 0.7
+    seguidas_ativacao: int = 2
     janela_conversa_s: float = 15.0
+    teto_conversa_s: float = 120.0
+    bip_ativacao: bool = True  # bip curto quando ouve a palavra
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
@@ -337,6 +342,8 @@ class Settings:
             ativacao = ativacao_env.lower() in _YES
         else:
             ativacao = prefs.get(preferencias.CHAVE_ATIVACAO) is True
+        bip_env = fontes.valor("JARVIS_BIP_ATIVACAO")
+        bip = bip_env.lower() in _YES if bip_env else cls.bip_ativacao
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -359,9 +366,16 @@ class Settings:
             limiar_ativacao=fontes.decimal(
                 "JARVIS_LIMIAR_ATIVACAO", cls.limiar_ativacao, 0.1, 0.95
             ),
+            seguidas_ativacao=fontes.inteiro(
+                "JARVIS_ATIVACAO_SEGUIDAS", cls.seguidas_ativacao, 1, 6
+            ),
             janela_conversa_s=fontes.decimal(
                 "JARVIS_JANELA_CONVERSA_S", cls.janela_conversa_s, 5.0, 120.0
             ),
+            teto_conversa_s=fontes.decimal(
+                "JARVIS_TETO_CONVERSA_S", cls.teto_conversa_s, 30.0, 1800.0
+            ),
+            bip_ativacao=bip,
             personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),

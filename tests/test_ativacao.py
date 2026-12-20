@@ -89,7 +89,7 @@ def test_acordado_repassa_o_que_iria_ao_google() -> None:
     portao.processar(b"HJ", [b"HJ"])
     ouvidos = len(detector.ouvidos)
     assert portao.processar(b"xx", [b"yy", b"zz"]) == ([b"yy", b"zz"], "")
-    assert len(detector.ouvidos) == ouvidos  # acordado, o detector descansa
+    assert len(detector.ouvidos) == ouvidos + 1  # acordado, ainda escuta (renova o teto)
 
 
 def test_janela_fecha_depois_do_silencio() -> None:
@@ -126,13 +126,69 @@ def test_ocupado_segura_a_janela_aberta() -> None:
     assert portao.processar(b"a", [b"s"])[1] == "dormiu"
 
 
-def test_ocupado_acorda_sem_palavra() -> None:
-    """Lembrete anunciado ou reconexao: ele fala sozinho e o senhor pode responder."""
-    ocupado = [True]
-    portao, detector, _ = _portao(ocupado=ocupado)
+def test_ocupado_dormindo_nao_acorda() -> None:
+    """A resposta do Google ao resto de audio (janela ja fechada) nao reabre a janela.
+
+    Era a cadeia da TV: janela fecha, o Google responde ao ultimo trecho, ele fala, e o
+    "ocupado" reabria a janela 0,3 s depois, de novo e de novo.
+    """
+    ocupado = [False]
+    portao, _, relogio = _portao(ocupado=ocupado)
+    portao.processar(b"HJ", [b"HJ"])
+    relogio.agora += 11
+    assert portao.processar(b"a", [b"a"]) == ([], "dormiu")
+    ocupado[0] = True  # ele respondendo ao resto da TV
+    for _ in range(5):
+        assert portao.processar(b"a", [b"a"]) == ([], "")
+    assert not portao.acordado
+
+
+def test_chamar_acorda_sem_palavra() -> None:
+    """Lembrete anunciado, reconexao ou botao da tela: o senhor pode responder sem a palavra."""
+    portao, detector, _ = _portao()
+    portao.chamar()
     enviar, evento = portao.processar(b"a", [b"silencio"])
-    assert (enviar, evento) == ([b"silencio"], "acordou")
+    assert (enviar, evento) == ([b"silencio"], "chamado")
+    assert portao.acordado
     assert detector.ouvidos == []
+    assert portao.nota is None
+
+
+def test_dormir_cancela_chamado_pendente() -> None:
+    portao, _, _ = _portao()
+    portao.chamar()
+    portao.dormir()  # ex.: mudo
+    assert portao.processar(b"a", [b"a"]) == ([], "")
+
+
+def test_teto_fecha_na_primeira_pausa_mesmo_com_fala() -> None:
+    """TV falando sem parar: a transcricao adia a janela, mas o teto fecha mesmo assim."""
+    ocupado = [False]
+    portao, _, relogio = _portao(ocupado=ocupado)
+    portao.processar(b"HJ", [b"HJ"])
+    for _ in range(12):  # 12 x 9 s = 108 s de "conversa"
+        relogio.agora += 9
+        portao.atividade()
+        assert portao.processar(b"a", [b"a"]) == ([b"a"], "")
+    relogio.agora += 13  # passou dos 120 s
+    portao.atividade()
+    ocupado[0] = True  # ele no meio de uma resposta: nao corta
+    assert portao.processar(b"a", [b"a"]) == ([b"a"], "")
+    ocupado[0] = False  # primeira pausa
+    assert portao.processar(b"a", [b"a"]) == ([], "dormiu")
+
+
+def test_palavra_de_novo_renova_o_teto() -> None:
+    portao, detector, relogio = _portao()
+    portao.processar(b"HJ", [b"HJ"])
+    relogio.agora += 100
+    portao.atividade()
+    assert portao.processar(b"HJ", [b"HJ"]) == ([b"HJ"], "renovou")
+    reinicios = detector.reinicios
+    relogio.agora += 50  # 150 s da primeira palavra, 50 s da segunda
+    portao.atividade()
+    assert portao.processar(b"a", [b"a"]) == ([b"a"], "")
+    assert detector.reinicios == reinicios
 
 
 def test_detector_com_erro_continua_dormindo() -> None:
@@ -174,7 +230,10 @@ def test_configuracao_da_ativacao(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         "JARVIS_PALAVRA_ATIVACAO",
         "JARVIS_MODELO_ATIVACAO",
         "JARVIS_LIMIAR_ATIVACAO",
+        "JARVIS_ATIVACAO_SEGUIDAS",
         "JARVIS_JANELA_CONVERSA_S",
+        "JARVIS_TETO_CONVERSA_S",
+        "JARVIS_BIP_ATIVACAO",
     ):
         monkeypatch.delenv(var, raising=False)
     vazio = tmp_path / "vazio.env"
@@ -185,13 +244,15 @@ def test_configuracao_da_ativacao(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert s.palavra_ativacao is True
     assert (s.modelo_ativacao, s.limiar_ativacao, s.janela_conversa_s) == (
         "hey_jarvis",
-        0.5,
+        0.7,
         15.0,
     )
+    assert (s.seguidas_ativacao, s.teto_conversa_s, s.bip_ativacao) == (2, 120.0, True)
     env = tmp_path / "proj.env"
     env.write_text(
         "JARVIS_PALAVRA_ATIVACAO=nao\nJARVIS_MODELO_ATIVACAO=C:/m/jarvis.onnx\n"
-        "JARVIS_LIMIAR_ATIVACAO=2\nJARVIS_JANELA_CONVERSA_S=1\n",
+        "JARVIS_LIMIAR_ATIVACAO=2\nJARVIS_JANELA_CONVERSA_S=1\n"
+        "JARVIS_ATIVACAO_SEGUIDAS=9\nJARVIS_TETO_CONVERSA_S=5\nJARVIS_BIP_ATIVACAO=nao\n",
         "utf-8",
     )
     s = Settings.from_env(env, exigir_chave=False, env_usuario=vazio, preferencias_arquivo=prefs)
@@ -199,6 +260,88 @@ def test_configuracao_da_ativacao(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert s.modelo_ativacao == "C:/m/jarvis.onnx"
     assert s.limiar_ativacao == 0.95  # limitado
     assert s.janela_conversa_s == 5.0
+    assert (s.seguidas_ativacao, s.teto_conversa_s, s.bip_ativacao) == (6, 30.0, False)
+
+
+# --------------------------------------------------------------- detector (quadros)
+class ModeloFalso:
+    """Faz o papel do openWakeWord: devolve as notas da fila, uma por quadro de 1280."""
+
+    def __init__(self, notas: list[float]) -> None:
+        self.notas = list(notas)
+        self.tamanhos: list[int] = []
+        self.resets = 0
+
+    def predict(self, amostras: Any) -> dict[str, float]:
+        self.tamanhos.append(int(amostras.size))
+        return {"hey_jarvis": self.notas.pop(0) if self.notas else 0.0}
+
+    def reset(self) -> None:
+        self.resets += 1
+
+
+def _detector(notas: list[float], seguidas: int = 2) -> tuple[Any, ModeloFalso]:
+    np = pytest.importorskip("numpy")
+    detector = object.__new__(at.DetectorOpenWakeWord)
+    detector._np = np
+    detector.limiar = 0.7
+    detector.seguidas = seguidas
+    detector.ultima_nota = 0.0
+    detector._resto = b""
+    detector._acima = 0
+    detector._pico = 0.0
+    modelo = ModeloFalso(notas)
+    detector._modelo = modelo
+    return detector, modelo
+
+
+def test_detector_junta_quadros_inteiros() -> None:
+    detector, modelo = _detector([0.0] * 10)
+    for _ in range(5):  # 5 x 512 = 2560 amostras = 2 quadros
+        assert detector.detectou(bytes(1024)) is False
+    assert modelo.tamanhos == [1280, 1280]
+
+
+def test_detector_um_quadro_alto_nao_basta() -> None:
+    detector, _ = _detector([0.95, 0.1, 0.9, 0.2])
+    resultados = [detector.detectou(bytes(at.QUADRO_BYTES)) for _ in range(4)]
+    assert resultados == [False] * 4
+
+
+def test_detector_quadros_seguidos_disparam_e_guardam_a_nota() -> None:
+    detector, _ = _detector([0.5, 0.75, 0.91, 0.3])
+    resultados = [detector.detectou(bytes(at.QUADRO_BYTES)) for _ in range(3)]
+    assert resultados == [False, False, True]
+    assert detector.ultima_nota == pytest.approx(0.91)
+
+
+def test_detector_registra_quase(caplog: pytest.LogCaptureFixture) -> None:
+    detector, _ = _detector([0.5, 0.8, 0.3])
+    with caplog.at_level("INFO", logger=at.logger.name):
+        for _ in range(3):
+            detector.detectou(bytes(at.QUADRO_BYTES))
+    assert "quase (nota 0.80" in caplog.text
+
+
+def test_bip_fora_do_windows_nao_faz_nada(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(at.sys, "platform", "linux")
+    at.tocar_bip()  # sem erro e sem som
+
+
+def test_bip_e_um_wav_valido() -> None:
+    import io
+    import wave
+
+    with wave.open(io.BytesIO(at._gerar_bip())) as arquivo:
+        assert arquivo.getframerate() == 22_050
+        assert arquivo.getnframes() == int(22_050 * at.BIP_S)
+
+
+def test_persona_ignora_tv_so_com_ativacao() -> None:
+    from jarvis.persona import build_system_prompt
+
+    assert "FALA QUE NAO E COM VOCE" in build_system_prompt({}, [], palavra_ativacao=True)
+    assert "FALA QUE NAO E COM VOCE" not in build_system_prompt({}, [])
 
 
 # ------------------------------------------------------------------ LiveAssistant
@@ -340,3 +483,27 @@ def test_listen_desligada_nao_carrega_detector(
     with pytest.raises(ConnectionError):
         asyncio.run(jarvis._listen(sessao))
     assert sessao.enviados == [b"aaaa"]
+
+
+def test_chamar_antes_do_portao_fica_pendente(tmp_path: Path) -> None:
+    """Reconexao: ele avisa em voz antes de o microfone (e o portao) comecar."""
+    jarvis = _assistente(tmp_path)
+    jarvis._detector = DetectorFalso()
+    jarvis._chamar_ativacao()
+    jarvis.audio = AudioFalso([b"aaaa", b"bbbb"])  # type: ignore[assignment]
+    sessao = SessaoFalsa()
+    with pytest.raises(ConnectionError):
+        asyncio.run(jarvis._listen(sessao))
+    assert sessao.enviados == [b"aaaa", b"bbbb"]
+    assert jarvis.observer.estados[:2] == ["idle", "listening"]  # type: ignore[attr-defined]
+
+
+def test_listen_bip_ao_ouvir_a_palavra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bips: list[int] = []
+    monkeypatch.setattr(live, "tocar_bip", lambda: bips.append(1))
+    jarvis = _assistente(tmp_path)
+    jarvis._detector = DetectorFalso(gatilho=b"HJHJ")
+    jarvis.audio = AudioFalso([b"aaaa", b"HJHJ", b"cccc"])  # type: ignore[assignment]
+    with pytest.raises(ConnectionError):
+        asyncio.run(jarvis._listen(SessaoFalsa()))
+    assert bips == [1]
