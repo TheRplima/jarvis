@@ -4,11 +4,12 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
      "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
-     "dia_a_dia": bool, "tela": bool}
+     "dia_a_dia": bool, "tela": bool, "camera": bool, "nexus": bool, "casa": bool, "memoria": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
-- So ``current_time`` e sempre liberada.
+- So ``current_time`` e ``desfazer`` sao sempre liberadas (a acao de volta do ``desfazer``
+  confere a permissao dela na hora).
 - Ferramenta que nao esta no mapa ``EXIGENCIAS`` fica bloqueada (lista fechada).
 - ``outros_drives`` e um modificador aplicado no caminho (``PathGuard``), nao uma ferramenta.
 
@@ -33,6 +34,10 @@ CHAVE_EMAIL = "email"
 CHAVE_OUTROS_DRIVES = "outros_drives"
 CHAVE_DIA_A_DIA = "dia_a_dia"
 CHAVE_TELA = "tela"
+CHAVE_CAMERA = "camera"
+CHAVE_NEXUS = "nexus"
+CHAVE_CASA = "casa"
+CHAVE_MEMORIA = "memoria"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
@@ -43,6 +48,10 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_OUTROS_DRIVES,
     CHAVE_DIA_A_DIA,
     CHAVE_TELA,
+    CHAVE_CAMERA,
+    CHAVE_NEXUS,
+    CHAVE_CASA,
+    CHAVE_MEMORIA,
 )
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
@@ -55,6 +64,10 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_OUTROS_DRIVES: False,
         CHAVE_DIA_A_DIA: False,
         CHAVE_TELA: False,
+        CHAVE_CAMERA: False,
+        CHAVE_NEXUS: False,
+        CHAVE_CASA: False,
+        CHAVE_MEMORIA: False,
     }
 )
 
@@ -67,6 +80,10 @@ _EXCLUIR = (CHAVE_ARQUIVOS, "ler_gravar_excluir")
 EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
     {
         "current_time": None,
+        # desfazer: sempre liberado; a acao de VOLTA confere a permissao dela na hora
+        "desfazer": None,
+        # so marca uma amostra de audio guardada na pasta do Jarvis (aprendizado da ativacao)
+        "avaliar_ativacao": None,
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
@@ -93,6 +110,10 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "delete_to_trash": _EXCLUIR,
         # dia a dia: lembretes, timers e anotacoes do proprio Jarvis
         "set_reminder": (CHAVE_DIA_A_DIA, True),
+        # acoes agendadas (cada acao confere a permissao dela ao agendar e na hora)
+        "agendar_acao": (CHAVE_DIA_A_DIA, True),
+        "listar_agendamentos": (CHAVE_DIA_A_DIA, True),
+        "cancelar_agendamento": (CHAVE_DIA_A_DIA, True),
         "list_reminders": (CHAVE_DIA_A_DIA, True),
         "cancel_reminder": (CHAVE_DIA_A_DIA, True),
         "add_note": (CHAVE_DIA_A_DIA, True),
@@ -108,6 +129,16 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "spotify_add_to_queue": (CHAVE_DIA_A_DIA, True),
         # tela (so quando o senhor pede; nada e gravado)
         "look_at_screen": (CHAVE_TELA, True),
+        # camera (webcam): uma foto so quando o senhor pede; nada e gravado
+        "look_through_camera": (CHAVE_CAMERA, True),
+        # Nexus: le a projecao de saude (so leitura; os dados vao para a IA do Google)
+        "nexus_consultar": (CHAVE_NEXUS, True),
+        # casa: liga/desliga aparelhos da lista fechada do Home Assistant
+        "casa_controlar": (CHAVE_CASA, True),
+        # memoria de longo prazo no vault do Obsidian (vai para a IA do Google em toda conversa)
+        "memoria_lembrar": (CHAVE_MEMORIA, True),
+        "memoria_consultar": (CHAVE_MEMORIA, True),
+        "memoria_esquecer": (CHAVE_MEMORIA, True),
     }
 )
 
@@ -133,6 +164,9 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "write_word_document": "criar documentos do Word",
         "delete_to_trash": "mandar arquivos para a Lixeira",
         "set_reminder": "criar lembretes e timers",
+        "agendar_acao": "agendar ações",
+        "listar_agendamentos": "ver as ações agendadas",
+        "cancelar_agendamento": "cancelar ações agendadas",
         "list_reminders": "ver os lembretes",
         "cancel_reminder": "cancelar lembretes",
         "add_note": "fazer anotações",
@@ -145,6 +179,14 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "spotify_now_playing": "ver o que toca no Spotify",
         "spotify_add_to_queue": "pôr músicas na fila do Spotify",
         "look_at_screen": "olhar a tela",
+        "look_through_camera": "olhar pela câmera",
+        "nexus_consultar": "consultar o Nexus",
+        "casa_controlar": "controlar a casa",
+        "desfazer": "desfazer a última ação",
+        "avaliar_ativacao": "marcar se a palavra de ativação foi com o senhor",
+        "memoria_lembrar": "guardar fatos na memória",
+        "memoria_consultar": "consultar a memória",
+        "memoria_esquecer": "esquecer fatos da memória",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -198,6 +240,26 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "Olhar a tela",
             "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado.",
         ),
+        CHAVE_CAMERA: (
+            "Olhar pela câmera",
+            "Tira uma foto pela webcam só quando você pede, para ver um objeto ou quem está no "
+            "ambiente. Nada é gravado; a foto vai para a IA do Google.",
+        ),
+        CHAVE_NEXUS: (
+            "Consultar o Nexus",
+            "Lê o resumo de treino, alimentação e sono do Nexus (só leitura). As respostas vão "
+            "para a IA do Google.",
+        ),
+        CHAVE_CASA: (
+            "Controlar a casa",
+            "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. "
+            "Fechadura, alarme e portão nunca.",
+        ),
+        CHAVE_MEMORIA: (
+            "Memória de longo prazo",
+            "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas "
+            "conversas. Esses fatos vão para a IA do Google.",
+        ),
     }
 )
 SEMPRE_BLOQUEADO: tuple[str, ...] = (
@@ -234,7 +296,7 @@ def validar(dados: object) -> dict[str, Any] | None:
     """Validacao ESTRITA do que a pagina mandou: devolve o modelo completo ou None.
 
     Diferente de ``normalizar``, aqui qualquer coisa errada recusa tudo: precisa ter
-    EXATAMENTE as 7 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
+    EXATAMENTE as 8 chaves, ``arquivos`` com um dos 4 niveis e as outras com bool de verdade.
 
     Args:
         dados: dicionario vindo do JavaScript.

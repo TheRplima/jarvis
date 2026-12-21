@@ -28,6 +28,10 @@ DESLIGADO = {
     "outros_drives": False,
     "dia_a_dia": False,
     "tela": False,
+    "camera": False,
+    "nexus": False,
+    "casa": False,
+    "memoria": False,
 }
 TUDO = {
     "arquivos": "ler_gravar_excluir",
@@ -37,11 +41,18 @@ TUDO = {
     "outros_drives": True,
     "dia_a_dia": True,
     "tela": True,
+    "camera": True,
+    "nexus": True,
+    "casa": True,
+    "memoria": True,
 }
+
+SEMPRE_LIBERADAS = ("current_time", "desfazer", "avaliar_ativacao")
 
 # Contrato da rodada 0.9: ferramenta -> o que precisa estar ligado.
 CONTRATO: dict[str, tuple[str, Any] | None] = {
     "current_time": None,
+    "desfazer": None,
     "list_open_apps": ("apps", True),
     "open_app": ("apps", True),
     "close_app": ("apps", True),
@@ -73,6 +84,16 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "spotify_now_playing": ("dia_a_dia", True),
     "spotify_add_to_queue": ("dia_a_dia", True),
     "look_at_screen": ("tela", True),
+    "look_through_camera": ("camera", True),
+    "nexus_consultar": ("nexus", True),
+    "casa_controlar": ("casa", True),
+    "memoria_lembrar": ("memoria", True),
+    "memoria_consultar": ("memoria", True),
+    "memoria_esquecer": ("memoria", True),
+    "avaliar_ativacao": None,
+    "agendar_acao": ("dia_a_dia", True),
+    "listar_agendamentos": ("dia_a_dia", True),
+    "cancelar_agendamento": ("dia_a_dia", True),
 }
 
 
@@ -164,7 +185,8 @@ def test_mensagem_de_bloqueio_do_contrato() -> None:
 
 @pytest.mark.parametrize("ferramenta", sorted(CONTRATO))
 def test_tudo_desligado_so_libera_current_time(ferramenta: str) -> None:
-    assert permissoes.permitido(ferramenta, DESLIGADO) is (ferramenta == "current_time")
+    # desfazer: sempre liberado; a acao de VOLTA confere a permissao dela (test_desfazer.py)
+    assert permissoes.permitido(ferramenta, DESLIGADO) is (ferramenta in SEMPRE_LIBERADAS)
 
 
 @pytest.mark.parametrize("ferramenta", sorted(CONTRATO))
@@ -198,7 +220,8 @@ def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
 
 def test_outros_drives_nao_libera_ferramenta_nenhuma() -> None:
     ligado = {**DESLIGADO, "outros_drives": True}
-    assert [f for f in CONTRATO if permissoes.permitido(f, ligado)] == ["current_time"]
+    liberadas = [f for f in CONTRATO if permissoes.permitido(f, ligado)]
+    assert sorted(liberadas) == sorted(SEMPRE_LIBERADAS)
 
 
 @pytest.mark.parametrize(
@@ -242,7 +265,7 @@ def test_registry_sem_arquivo_de_preferencias_bloqueia_tudo(tmp_path: Path, pref
     assert not prefs.exists()
     assert "Essa ação está desligada" not in reg.get("current_time")()
     for nome in reg.names:
-        if nome == "current_time":
+        if nome in SEMPRE_LIBERADAS:
             continue
         resultado = reg.get(nome)(*["x"] * _obrigatorios(reg, nome))
         assert resultado == permissoes.mensagem_bloqueio(nome), nome
@@ -569,6 +592,10 @@ def test_permissoes_estado(prefs: Path) -> None:
         "outros_drives",
         "dia_a_dia",
         "tela",
+        "camera",
+        "nexus",
+        "casa",
+        "memoria",
     ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]

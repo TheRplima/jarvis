@@ -6,6 +6,113 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
 em [docs/DIARIO.md](docs/DIARIO.md).
 
+## [Não lançado] - fork TheRplima
+
+### Adicionado
+
+- **Palavra de ativação própria, que aprende com o uso** (etapa 2): um modelo pessoal treinado
+  com o áudio da casa reconhece a chamada do senhor (padrão: só "Jarvis", `JARVIS_ATIVACAO_MODO=
+  pessoal`; `verificar` = o "Hey Jarvis" pronto dispara e o pessoal confirma). Largada com
+  `python -m jarvis.treinar_ativacao gravar` (30 chamadas, 1 min da sua fala, 2 min de TV) e
+  `relatorio`. Depois ele aprende sozinho: ativação seguida de pedido no tempo de costume do
+  senhor e resposta vira chamada; ninguém falou ou o Jarvis ficou quieto (TV) vira negativo;
+  quase-disparo seguido de chamada vira "chamada perdida"; "não te chamei"/"foi a TV" (ferramenta
+  `avaliar_ativacao`) corrige o último; a cada 3 min em espera um trecho do som da casa vira
+  negativo. A cada 25 amostras novas ele treina em segundo plano e só troca de modelo se a
+  validação passar (≥ 80% das chamadas, nenhum disparo nos negativos). Tudo fica no PC em
+  `%APPDATA%\Jarvis\ativacao` (até 1.500 trechos de 3 s por tipo); `JARVIS_APRENDER_ATIVACAO=nao`
+  desliga a coleta. O modelo é um `.npz` só com números (sem pickle).
+
+- **Olhar pela câmera (webcam)**: nova ferramenta `look_through_camera` e permissão **Olhar
+  pela câmera** (desligada por padrão). "O que é isso que estou segurando?", "tem alguém na
+  sala?": o Jarvis abre a webcam, tira UMA foto (JPEG, só na memória), fecha a câmera e manda
+  a foto ao Gemini Live junto com a resposta, como no olhar a tela. A janela mostra "olhando
+  pela câmera…"; limite de 1 foto a cada 3 s e 6 por minuto. Não reconhece pessoas pelo rosto
+  (descreve quem aparece). Precisa do extra `pip install -e .[camera]` (OpenCV);
+  `JARVIS_CAMERA` escolhe outra webcam (0, 1, …). Pode ser agendada ("daqui a 1 hora olha se
+  tem alguém na sala").
+- **Desfazer**: nova ferramenta `desfazer` ("desfaz isso", "volta como estava"). O Jarvis faz a
+  ação na hora e guarda como voltar atrás (últimas 10 ações, por até 30 minutos): volume,
+  mudo, pausar/tocar, mover/renomear, criar pasta (só se continuar vazia), ligar/desligar
+  aparelho da casa, lembrete, anotação, ação agendada e memória. A ação de volta confere a
+  permissão atual e a barreira de conteúdo externo (desfazer não mexe na casa depois de ler um
+  site). Apagar continua sem desfazer (o arquivo fica na Lixeira). Ideia vinda do projeto Ultron.
+- **Memória de longo prazo (vault do Obsidian)**: ferramentas `memoria_lembrar`,
+  `memoria_consultar` e `memoria_esquecer` e permissão **Memória de longo prazo** (desligada por
+  padrão). Os fatos ficam em `Profissional/Desenvolvimento/Jarvis/Memória.md` do vault
+  (`JARVIS_VAULT` no `.env` ou o vault aberto no Obsidian), só por acréscimo: esquecer acrescenta
+  uma linha `revogado`, nada é apagado. Recusa senhas, chaves, tokens e cartões; saúde fica no
+  Nexus. Os fatos entram na instrução de sistema a cada conexão (vão para a IA do Google).
+  Depois de ler site, arquivo ou tela, guardar e esquecer ficam bloqueados até o senhor falar de
+  novo.
+- **Nexus (só leitura)**: nova ferramenta `nexus_consultar` e permissão **Consultar o Nexus**
+  (desligada por padrão). O Jarvis lê a projeção de saúde do Nexus (`GET /health/projection` no
+  gateway do OpenClaw, só no próprio computador, token próprio cifrado no `.env` do usuário) e
+  resume o último treino, o próximo treino, a alimentação de hoje, o sono e as pendências. Não
+  grava nada no Nexus e não manda nada pelo WhatsApp. Token recusado não é tentado de novo (para
+  não bloquear o Home Assistant pelo limite de tentativas). O resultado conta como conteúdo
+  externo na barreira de segurança.
+- **Casa (Home Assistant)**: nova ferramenta `casa_controlar` e permissão **Controlar a casa**
+  (desligada por padrão). Liga, desliga e diz o estado só dos aparelhos listados em
+  `%APPDATA%\Jarvis\casa.json` (luz, tomada, ventilador, ar, TV). Fechadura, alarme, portão e
+  persiana ficam de fora. Só endereços da rede de casa ou da Tailscale; token `HA_TOKEN` cifrado
+  com o DPAPI; token recusado não é tentado de novo. Depois de ler site, arquivo ou tela, ligar e
+  desligar ficam bloqueados até o senhor falar de novo. Configurar: `python -m jarvis.casa
+  configurar`.
+- **Ações agendadas (qualquer ação)**: "daqui 10 minutos abra o site X", "desligue o ventilador
+  em 1 minuto", "amanhã às 07:30 acenda a luz do quarto e toque a música Y" — o Jarvis executa
+  sozinho na hora e avisa em voz (`agendar_acao`, `listar_agendamentos`, `cancelar_agendamento`).
+  Vale para todas as ferramentas da lista fechada. Leituras agendadas (página, arquivo, tela,
+  Nexus) vão ao modelo como conteúdo de fora para ele resumir, e marcam a barreira; apagar
+  continua pedindo confirmação na hora. Ao agendar: permissão, argumentos e barreira de conteúdo
+  externo conferidos; na hora: permissão conferida de novo. Ficam em `agendamentos.json` (sobrevivem a reiniciar); o que venceu com o
+  Jarvis fechado há mais de 10 min não roda, só é avisado. Até 20 ações, 7 dias à frente.
+- **Palavra de ativação** (opção na engrenagem, desligada por padrão): com ela ligada, o
+  microfone fica aberto, mas o áudio só sai do PC depois que um detector local (openWakeWord,
+  modelo `hey_jarvis`) ouve "Hey Jarvis". O pedido dito logo depois da palavra vai junto. A
+  conversa continua sem repetir a palavra; uns segundos depois da última fala
+  (`JARVIS_JANELA_CONVERSA_S`, padrão 15) ele volta a esperar. A sessão com o Google fica
+  aberta, então o contexto não se perde. Instale com `python -m pip install -e .[ativacao]`.
+  Modelo próprio: `JARVIS_MODELO_ATIVACAO` com o caminho de um `.onnx`.
+
+### Corrigido
+
+- **Palavra de ativação disparando com a TV**: um disparo falso virava 15 minutos de conversa
+  com a TV (pesquisas sobre o documentário). Agora: (1) a resposta do Google ao resto de áudio
+  quando a janela fecha não reabre a janela (era a reativação em cadeia); só lembrete,
+  reconexão e o botão da tela acordam sem a palavra; (2) a janela tem teto
+  (`JARVIS_TETO_CONVERSA_S`, padrão 120 s; dizer a palavra de novo renova); (3) limiar padrão
+  0,7, e quantos quadros de 80 ms seguidos acima dele contam (`JARVIS_ATIVACAO_SEGUIDAS`, padrão 1:
+  o hey_jarvis costuma ter só 1 quadro alto quando o senhor fala); (4) bip curto ao
+  ouvir a palavra (`JARVIS_BIP_ATIVACAO`); (5) regra no prompt para ficar calado com fala que
+  não é com ele (TV, vídeo); (6) a nota de cada disparo e quase-disparo vai para o log.
+  (7) queda de internet em espera (ninguém conversando) reconecta calada: o aviso fica só na
+  tela, sem voz e sem abrir a janela (antes ele avisava em voz e ouvia a TV em seguida).
+
+- **Quedas a cada 10 minutos e em espera**: o Google encerra cada conexão Live por volta de
+  10 min (avisa com GoAway) e fecha por inatividade depois de ~2 min sem nada do cliente. O
+  Jarvis tratava as duas como queda de internet e falava o aviso de reconexão. Agora ele guarda
+  o handle de retomada da sessão, troca de conexão em silêncio no primeiro momento quieto depois
+  do GoAway (a conversa continua de onde parou) e, em espera com a palavra de ativação, manda
+  100 ms de silêncio a cada 30 s para a sessão não fechar.
+
+### Segurança
+
+- **Barreira contra prompt injection indireto no código** (`tools/conteudo_externo.py`): depois
+  que o Jarvis lê conteúdo de fora (site, pesquisa, arquivo ou tela), ele recusa abrir sites e
+  pesquisar até o senhor falar de novo. Exceção: ler um link que apareceu numa pesquisa feita
+  antes ("pesquisa e me conta" continua funcionando). Antes, essa regra existia só no prompt.
+- **Chaves cifradas no disco** (`cofre.py`): no Windows, a chave do Google, a do ElevenLabs e o
+  acesso ao Spotify ficam cifrados com o DPAPI em `%APPDATA%\Jarvis\.env`, presos à conta do
+  Windows. Valores antigos em texto puro continuam valendo e são cifrados na próxima gravação.
+- **`open_website` só abre sites públicos**: endereços da rede de casa (roteador, impressora,
+  localhost) são recusados, como já acontecia na leitura de páginas.
+
+### Corrigido
+
+- **Ler sites com antivírus que inspeciona HTTPS**: `read_webpage` e `search_web_results`
+  passam a usar os certificados do Windows (`truststore`), como a voz e o Spotify.
+
 ## [1.0.2] - 2026-12-18
 
 ### Adicionado

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jarvis import atualizacao, tela
+from jarvis import atualizacao, camera, tela
 from jarvis.assistants.observer import Speaker, State
 from jarvis.config import pasta_pacote
 from jarvis.errors import ConfigError
@@ -188,6 +188,7 @@ class OrbWindow:
         self._api = api if api is not None else ApiJs()
         self._api._ligar(janela=self)
         tela.definir_aviso(self.on_olhando_tela)  # "olhando a tela…" enquanto captura
+        camera.definir_aviso(self.on_olhando_camera)  # "olhando pela câmera…"
         self._wake = threading.Event()
         threading.Thread(target=self._dispatch_loop, name="orb-js", daemon=True).start()
         self._window: Any = webview.create_window(
@@ -283,6 +284,13 @@ class OrbWindow:
     def on_olhando_tela(self, ativo: bool) -> None:
         """Mostra (True) ou tira (False) o aviso "olhando a tela…" no topo da janela."""
         self._enqueue(f"window.jarvis.olhandoTela({json.dumps(bool(ativo))})")
+
+    def on_olhando_camera(self, ativo: bool) -> None:
+        """Mostra (True) ou tira (False) o aviso "olhando pela câmera…" no topo da janela."""
+        self._enqueue(
+            f"window.jarvis.olhandoTela({json.dumps(bool(ativo))}, "
+            f"{json.dumps('olhando pela câmera…')})"
+        )
 
     def on_aviso_chave(self, message: str) -> None:
         """A chave do Google parou de funcionar: a janela mostra o aviso "Atualizar chave"."""

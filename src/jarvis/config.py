@@ -144,7 +144,10 @@ def _ler_dotenv(caminho: Path | None) -> dict[str, str]:
         valores = dotenv_values(stream=io.StringIO(ler_texto_env(caminho)))
     except (OSError, UnicodeDecodeError, ValueError):
         return {}
-    return {chave: valor for chave, valor in valores.items() if isinstance(valor, str)}
+    from jarvis.cofre import revelar
+
+    # Segredos gravados pela janela vem cifrados (DPAPI); texto puro volta igual.
+    return {chave: revelar(valor) for chave, valor in valores.items() if isinstance(valor, str)}
 
 
 class _Fontes:
@@ -220,9 +223,29 @@ class Settings:
     # Anti-eco forte: caixa de som perto do microfone (ele se ouvia). Surdo enquanto fala
     # (mesmo marcado "fone") e por mais tempo depois; comeco da fala menos sensivel.
     anti_eco: bool = False
+    # Palavra de ativacao: so manda audio ao Google depois de "Hey Jarvis" (veja
+    # jarvis.assistants.ativacao). Modelo: nome pronto do openWakeWord ou caminho de um .onnx.
+    palavra_ativacao: bool = False
+    modelo_ativacao: str = "hey_jarvis"
+    # Contra disparo pela TV: nota minima, quadros de 80 ms seguidos acima dela e teto de
+    # cada janela de conversa (fecha na primeira pausa depois disso).
+    limiar_ativacao: float = 0.7
+    seguidas_ativacao: int = 1
+    janela_conversa_s: float = 15.0
+    teto_conversa_s: float = 120.0
+    bip_ativacao: bool = True  # bip curto quando ouve a palavra
+    # Modelo pessoal (veja jarvis.assistants.aprendizado_ativacao): aprende a chamada do senhor
+    # com o uso. Modo "pessoal" = ele decide sozinho (so "Jarvis"); "verificar" = o modelo
+    # pronto dispara e o pessoal confirma. Limiar 0 = o que o treino escolheu.
+    aprender_ativacao: bool = True
+    modo_ativacao: str = "pessoal"
+    limiar_pessoal: float = 0.0
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
+    # Vault do Obsidian da memoria de longo prazo (JARVIS_VAULT); vazio = vault aberto no
+    # Obsidian (veja jarvis.memoria).
+    vault_memoria: str = ""
     # Voz opcional do ElevenLabs: com chave + voz preenchidas, o Jarvis fala com ela.
     elevenlabs_api_key: str = field(default="", repr=False)
     elevenlabs_voice_id: str = ""
@@ -320,6 +343,18 @@ class Settings:
             barulho = barulho_env.lower() in _YES
         else:
             barulho = prefs.get(preferencias.CHAVE_BARULHO) is True
+        ativacao_env = fontes.valor("JARVIS_PALAVRA_ATIVACAO")
+        if ativacao_env:
+            ativacao = ativacao_env.lower() in _YES
+        else:
+            ativacao = prefs.get(preferencias.CHAVE_ATIVACAO) is True
+        bip_env = fontes.valor("JARVIS_BIP_ATIVACAO")
+        bip = bip_env.lower() in _YES if bip_env else cls.bip_ativacao
+        aprender_env = fontes.valor("JARVIS_APRENDER_ATIVACAO")
+        aprender = aprender_env.lower() in _YES if aprender_env else cls.aprender_ativacao
+        modo_ativacao = fontes.valor("JARVIS_ATIVACAO_MODO", cls.modo_ativacao).strip().lower()
+        if modo_ativacao not in ("pessoal", "verificar"):
+            modo_ativacao = cls.modo_ativacao
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -333,9 +368,28 @@ class Settings:
             live_model=fontes.valor("GEMINI_LIVE_MODEL", cls.live_model),
             voice=voz,
             user_name=nome,
+            vault_memoria=fontes.valor("JARVIS_VAULT"),
             idioma=idioma,
             ambiente_barulhento=barulho,
             anti_eco=anti_eco,
+            palavra_ativacao=ativacao,
+            modelo_ativacao=fontes.valor("JARVIS_MODELO_ATIVACAO", cls.modelo_ativacao),
+            limiar_ativacao=fontes.decimal(
+                "JARVIS_LIMIAR_ATIVACAO", cls.limiar_ativacao, 0.1, 0.95
+            ),
+            seguidas_ativacao=fontes.inteiro(
+                "JARVIS_ATIVACAO_SEGUIDAS", cls.seguidas_ativacao, 1, 6
+            ),
+            janela_conversa_s=fontes.decimal(
+                "JARVIS_JANELA_CONVERSA_S", cls.janela_conversa_s, 5.0, 120.0
+            ),
+            teto_conversa_s=fontes.decimal(
+                "JARVIS_TETO_CONVERSA_S", cls.teto_conversa_s, 30.0, 1800.0
+            ),
+            bip_ativacao=bip,
+            aprender_ativacao=aprender,
+            modo_ativacao=modo_ativacao,
+            limiar_pessoal=fontes.decimal("JARVIS_LIMIAR_PESSOAL", cls.limiar_pessoal, 0.0, 0.95),
             personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),

@@ -98,6 +98,7 @@ Fale normalmente, como falaria com uma pessoa. Cada grupo precisa da permissão 
 | **Som e música** | "Aumenta o volume." / "Volume no 30." / "Pausa a música." / "Próxima." | Lembretes, anotações e som |
 | **Spotify** (conectado) | "Toca Legião Urbana." / "O que está tocando?" / "Põe Evidências na fila." | Lembretes, anotações e som |
 | **Tela** | "Olha minha tela: que erro é esse?" / "Isso aqui é golpe?" (ou clique no **olho**) | Olhar a tela |
+| **Câmera** | "Olha pela câmera: o que é isso que estou segurando?" / "Tem alguém na sala?" | Olhar pela câmera |
 
 Pedir algo desligado não faz nada de errado: ele avisa "Essa ação está desligada nas
 permissões".
@@ -119,6 +120,7 @@ Engrenagem > **Permissões**. **Tudo começa desligado.** A mudança vale na hor
 | **Preparar e-mails** | Deixar o e-mail pronto no seu programa de e-mail. Ele nunca envia. |
 | **Lembretes, anotações e som** | Lembretes, timers, anotações, volume, música e Spotify. |
 | **Olhar a tela** | Ver a sua tela só quando você pede, para explicar o que aparece. Nada é gravado. |
+| **Olhar pela câmera** | Tirar uma foto pela webcam só quando você pede. Nada é gravado; a foto vai para a IA do Google. Precisa de `pip install -e .[camera]`. |
 | **Outros discos** | Mexer fora das suas pastas pessoais (disco `D:`, pendrive). Desligado, só a sua pasta de usuário. |
 
 **Sempre bloqueado** (não tem como ligar): arquivos de chave e senha, pastas do Windows,

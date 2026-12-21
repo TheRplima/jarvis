@@ -20,6 +20,7 @@ from typing import Any, TypeVar
 
 from jarvis import lembretes as mod_lembretes
 from jarvis.anotacoes import AnotacaoInvalida, Anotacoes
+from jarvis.desfazer import PilhaDesfazer, pilha_padrao
 from jarvis.lembretes import Agenda, LembreteInvalido, combina, descrever_quando
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ class LembreteTools:
         agenda: Agenda | None = None,
         anotacoes: Anotacoes | None = None,
         relogio: Callable[[], float] = time.monotonic,
+        desfazer: PilhaDesfazer | None = None,
     ) -> None:
         """Cria as ferramentas.
 
@@ -98,7 +100,9 @@ class LembreteTools:
             agenda: agenda de lembretes; None usa a do programa (ligada so no primeiro uso).
             anotacoes: arquivo de anotacoes; None usa o padrao (pasta de dados do Jarvis).
             relogio: relogio do prazo de confirmacao de ``remove_note`` (testes trocam).
+            desfazer: pilha do "desfaz isso"; None usa a do programa.
         """
+        self._desfazer = desfazer or pilha_padrao()
         self._agenda = agenda
         self._anotacoes = anotacoes or Anotacoes()
         self._relogio = relogio
@@ -120,7 +124,10 @@ class LembreteTools:
         horario: str = "",
         amanha: bool = False,
     ) -> str:
-        """Cria um lembrete ou timer. O Jarvis avisa em voz e com notificacao quando vencer.
+        """Cria um lembrete ou timer: o Jarvis so AVISA em voz quando vencer.
+
+        NAO use para fazer uma acao depois ("desligue o ventilador em 1 minuto", "abra o site X
+        daqui a 10 minutos"): para isso use agendar_acao, que executa a acao sozinha.
 
         Use minutos/segundos para "daqui a X" ou horario (HH:MM, de hoje; se ja passou, amanha).
 
@@ -172,6 +179,13 @@ class LembreteTools:
         except LembreteInvalido as erro:
             return str(erro)
         quando = descrever_quando(lembrete.vence_em, agora)
+        ident = lembrete.id
+        self._desfazer.registrar(
+            f"criei o {lembrete.tipo} '{lembrete.texto}'",
+            "cancel_reminder",
+            {"qual": str(ident)},
+            lambda: self._cancelar_criado(ident),
+        )
         if lembrete.tipo == "timer":
             return f"Pronto: {lembrete.texto}, termina {quando}."
         return f"Pronto: lembrete '{lembrete.texto}' {quando}."
@@ -226,10 +240,34 @@ class LembreteTools:
             texto: o que anotar, em uma frase (ate 300 letras).
         """
         try:
-            self._anotacoes.adicionar(texto)
+            linha = self._anotacoes.adicionar(texto)
         except AnotacaoInvalida as erro:
             return str(erro)
+        self._desfazer.registrar(
+            "anotei uma coisa",
+            "remove_note",
+            {"qual": linha[:120]},
+            lambda: self._tirar_anotacao(linha),
+        )
         return "Pronto: anotado."
+
+    def _cancelar_criado(self, ident: int) -> str:
+        """Desfaz set_reminder: cancela o lembrete criado (se ainda nao venceu)."""
+        try:
+            saiu = self.agenda.cancelar({ident})
+        except LembreteInvalido as erro:
+            return str(erro)
+        if not saiu:
+            return "Esse lembrete já tinha tocado ou sido cancelado."
+        return f"Pronto: cancelei o lembrete '{saiu[0].texto}'."
+
+    def _tirar_anotacao(self, linha: str) -> str:
+        """Desfaz add_note: tira a anotacao que acabou de ser feita."""
+        try:
+            apagou = self._anotacoes.remover(linha)
+        except AnotacaoInvalida as erro:
+            return str(erro)
+        return "Pronto: tirei a anotação." if apagou else "Essa anotação já não existe."
 
     @_limite_resposta(NOTAS_RESULT_MAX_CHARS)
     def read_notes(self, quantidade: int = LER_PADRAO) -> str:

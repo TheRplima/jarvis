@@ -8,6 +8,7 @@ from pathlib import Path
 from jarvis.config import Settings
 from jarvis.persona import build_system_prompt
 from jarvis.tools import ToolRegistry
+from jarvis.tools.nexus_tools import ASSUNTOS as NEXUS_ASSUNTOS
 
 FOLDERS = {"area de trabalho": Path("/casa/Desktop")}
 
@@ -40,7 +41,8 @@ def test_ferramentas_citadas_existem_no_registry(tmp_path: Path) -> None:
         Settings(api_key="x", project_root=tmp_path), confirm=lambda t, m: False
     )
     texto = build_system_prompt(registry.guard.user_folders(), registry.app_names)
-    citadas = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", texto))
+    # Os assuntos do nexus_consultar sao valores de argumento, nao ferramentas.
+    citadas = set(re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", texto)) - set(NEXUS_ASSUNTOS)
     assert citadas, "a persona deveria citar ferramentas pelo nome"
     assert citadas <= set(registry.names)
 

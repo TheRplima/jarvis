@@ -683,7 +683,7 @@
       <path d="M1.2 8S3.7 3.2 8 3.2 14.8 8 14.8 8 12.3 12.8 8 12.8 1.2 8 1.2 8Z"></path>
       <circle cx="8" cy="8" r="2.1"></circle>
     </svg>
-    <span>olhando a tela…</span>
+    <span id="aviso-tela-texto">olhando a tela…</span>
   </span>
   <button id="btn-tela" type="button" aria-label="Olhar a minha tela (só quando você clica)" title="Olhar a minha tela">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
@@ -973,6 +973,8 @@
         <p class="fraco pequeno">Sem fone, eu evito me ouvir pela caixa de som (fico surdo enquanto falo).</p>
         <label class="check"><input id="cfg-barulho" type="checkbox"> Ambiente barulhento <span class="fraco">(TV, gente conversando, ventilador)</span></label>
         <p class="fraco pequeno">Ligado, eu só escuto a voz que se destaca do barulho de fundo. Fale um pouco mais perto do microfone.</p>
+        <label class="check"><input id="cfg-ativacao" type="checkbox"> Palavra de ativação <span class="fraco">(“Hey Jarvis”)</span></label>
+        <p class="fraco pequeno">Ligado, eu só envio sua voz ao Google depois de ouvir “Hey Jarvis”. A conversa continua sem repetir a palavra e eu volto a esperar depois de uns segundos de silêncio.</p>
         <label class="check"><input id="cfg-eco" type="checkbox"> Anti-eco forte <span class="fraco">(eu me ouço pela caixa de som)</span></label>
         <p class="fraco pequeno">Ligado, eu fico surdo enquanto falo e um pouquinho depois, para não responder à minha própria voz. Espere eu terminar para falar.</p>
         <div class="linha-visual">
@@ -2340,8 +2342,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2364,6 +2366,10 @@
       { id: "outros_drives", rotulo: "Outros discos", descricao: "Também mexe em outros discos, como D: ou pendrive. Desligado: só nas suas pastas." },
       { id: "dia_a_dia", rotulo: "Lembretes, anotações e som", descricao: "Cria lembretes e timers, guarda anotações e controla o volume e a música (e o Spotify, se você conectar)." },
       { id: "tela", rotulo: "Olhar a tela", descricao: "Vê a sua tela só quando você pede, para explicar o que aparece. Nada é gravado." },
+      { id: "camera", rotulo: "Olhar pela câmera", descricao: "Tira uma foto pela webcam só quando você pede, para ver um objeto ou quem está no ambiente. Nada é gravado; a foto vai para a IA do Google." },
+      { id: "nexus", rotulo: "Consultar o Nexus", descricao: "Lê o resumo de treino, alimentação e sono do Nexus (só leitura). As respostas vão para a IA do Google." },
+      { id: "casa", rotulo: "Controlar a casa", descricao: "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. Fechadura, alarme e portão nunca." },
+      { id: "memoria", rotulo: "Memória de longo prazo", descricao: "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas conversas. Esses fatos vão para a IA do Google." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",
@@ -2420,6 +2426,7 @@
         : IDIOMAS_PADRAO,
       ambiente_barulhento: b.ambiente_barulhento === true,
       anti_eco: b.anti_eco === true,
+      palavra_ativacao: b.palavra_ativacao === true,
       personalidade: typeof b.personalidade === "string" ? b.personalidade : "mordomo",
       personalidades: Array.isArray(b.personalidades) && b.personalidades.length
         ? b.personalidades.filter((p) => p && typeof p.id === "string" && typeof p.rotulo === "string")
@@ -2929,7 +2936,7 @@
     status: $("config-status"), salvar: $("config-salvar"), fechar: $("config-fechar"), x: $("config-x"),
     nome: $("cfg-nome"), vozes: $("cfg-vozes"), fone: $("cfg-fone"),
     idioma: $("cfg-idioma"), barulho: $("cfg-barulho"), personalidade: $("cfg-personalidade"),
-    eco: $("cfg-eco"), notaEleven: $("cfg-nota-eleven"), cores: $("cfg-cores"),
+    eco: $("cfg-eco"), ativacao: $("cfg-ativacao"), notaEleven: $("cfg-nota-eleven"), cores: $("cfg-cores"),
     spEstado: $("cfg-sp-estado"), spId: $("cfg-sp-id"), spRetorno: $("cfg-sp-retorno"),
     spConectar: $("cfg-sp-conectar"), spDesconectar: $("cfg-sp-desconectar"), spRes: $("cfg-sp-res"),
     visualNome: $("cfg-visual-nome"), escolherVisual: $("cfg-escolher-visual"),
@@ -3012,6 +3019,7 @@
     cx.fone.checked = e.fone;
     cx.barulho.checked = e.ambiente_barulhento;
     cx.eco.checked = e.anti_eco;
+    cx.ativacao.checked = e.palavra_ativacao;
     cx.idioma.replaceChildren(...e.idiomas.map((i) => {
       const op = document.createElement("option");
       op.value = i.id;
@@ -3076,7 +3084,7 @@
     painel.sujo = true;
     painel.avisouSujo = false;
   }
-  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.cores, cx.barulho, cx.eco, cx.chave, cx.elChave, cx.elVozId]) {
+  for (const no of [cx.nome, cx.fone, cx.idioma, cx.personalidade, cx.cores, cx.barulho, cx.eco, cx.ativacao, cx.chave, cx.elChave, cx.elVozId]) {
     no.addEventListener("input", marcarSujo);
     no.addEventListener("change", marcarSujo);
   }
@@ -3376,6 +3384,7 @@
       idioma: cx.idioma.value || cfgEstado.idioma, ambiente_barulhento: cx.barulho.checked,
       personalidade: cx.personalidade.value || cfgEstado.personalidade,
       anti_eco: cx.eco.checked,
+      palavra_ativacao: cx.ativacao.checked,
       cores_painel: cx.cores.value || cfgEstado.cores_painel,
     };
     const novaFonte = eleven.salvar ? cfgEstado.fonte_voz : (painel.fonte || cfgEstado.fonte_voz);
@@ -3383,6 +3392,7 @@
     if (prefs.nome !== cfgEstado.nome || prefs.voz !== cfgEstado.voz || prefs.fone !== cfgEstado.fone
       || prefs.idioma !== cfgEstado.idioma || prefs.ambiente_barulhento !== cfgEstado.ambiente_barulhento
       || prefs.personalidade !== cfgEstado.personalidade || prefs.anti_eco !== cfgEstado.anti_eco
+      || prefs.palavra_ativacao !== cfgEstado.palavra_ativacao
       || prefs.cores_painel !== cfgEstado.cores_painel || "fonte_voz" in prefs) {
       r = await api("salvar_preferencias", prefs);
       if (!deuCerto(r)) { falhar("geral", mensagemDe(r, "Não consegui salvar as preferências.")); return; }
@@ -3527,9 +3537,10 @@
   const AVISO_TELA_MIN_MS = 1500;
   let avisoTelaDesde = 0;
   let timerAvisoTela = 0;
-  function mostrarOlhandoTela(ativo) {
+  function mostrarOlhandoTela(ativo, texto) {
     clearTimeout(timerAvisoTela);
     if (ativo) {
+      $("aviso-tela-texto").textContent = typeof texto === "string" && texto ? texto : "olhando a tela…";
       avisoTelaDesde = performance.now();
       avisoTela.hidden = false;
       document.body.classList.add("olhando-tela");
@@ -3680,8 +3691,8 @@
       }
     },
     // Aviso "olhando a tela…" (o Python manda true ao comecar a captura e false ao terminar).
-    olhandoTela(ativo) {
-      mostrarOlhandoTela(ativo === true);
+    olhandoTela(ativo, texto) {
+      mostrarOlhandoTela(ativo === true, texto);
     },
     // A chave do Google parou de funcionar: faixa no topo com "Atualizar chave".
     avisoChave(mensagem) {

@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from google import genai
 from google.genai import errors, types
 
-from jarvis.persona import build_system_prompt
+from jarvis.persona import build_system_prompt, memoria_do_registro
 
 if TYPE_CHECKING:
     from google.genai.chats import Chat
@@ -49,6 +49,7 @@ class TextAssistant:
                 settings.user_name,
                 settings.idioma,
                 settings.personalidade,
+                memoria_do_registro(registry),
             ),
             tools=list(registry.functions),  # a SDK chama a funcao e devolve a resposta final
         )
@@ -91,6 +92,10 @@ class TextAssistant:
 
     def ask(self, text: str) -> str:
         """Manda a fala ao Gemini e devolve a resposta. Nunca levanta excecao."""
+        try:
+            self.registry.nova_fala_do_senhor()  # ordem nova do senhor: a internet volta a valer
+        except Exception:  # noqa: BLE001 - a barreira nunca derruba a conversa
+            logger.debug("falha ao avisar fala nova ao registro", exc_info=True)
         try:
             return self._send(text)
         except errors.ClientError as error:  # chave errada, cota estourada etc.

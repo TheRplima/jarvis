@@ -194,10 +194,14 @@ def test_open_website_recusa_endereco_de_vazamento(endereco: str) -> None:
 
 
 def test_open_website_continua_abrindo_sites_normais() -> None:
+    from jarvis.tools import net_guard
     from jarvis.tools.web_tools import WebTools
 
     abertos: list[str] = []
-    web = WebTools(abrir=abertos.append)
+    web = WebTools(
+        abrir=abertos.append,
+        conferir=lambda u: net_guard.destino_publico(u, resolver=lambda h: ["93.184.216.34"]),
+    )
     web.open_website("youtube.com")
     web.open_website("https://www.google.com/maps/place/S%C3%A3o+Paulo")
     web.open_website("HTTP://g1.globo.com")
