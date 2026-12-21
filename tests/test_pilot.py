@@ -48,6 +48,7 @@ class FakeBackend:
         self.pos = (0, 0)
         self.esc = False
         self.nao_foca = False
+        self.ao_digitar = None
 
     def janela(self, app: str) -> p.Janela | None:
         return self.janelas.get(app.lower())
@@ -71,8 +72,15 @@ class FakeBackend:
             if (c.x, c.y) == (x, y) and c.tipo == "Edit":
                 self.foco_ = p.Foco("Edit", c.nome, c.senha)
 
-    def escrever(self, texto: str) -> None:
-        self.digitado.append(texto)
+    def escrever(self, texto: str, cancelar=lambda: False) -> None:  # noqa: ANN001
+        feito = ""
+        for ch in texto:
+            if cancelar():
+                break
+            feito += ch
+            if self.ao_digitar is not None:
+                self.ao_digitar(feito)
+        self.digitado.append(feito)
 
     def apertar(self, teclas: list[str]) -> None:
         self.teclas.append(list(teclas))
@@ -491,3 +499,67 @@ def test_registro_bloqueia_sem_permissao(tmp_path: Path) -> None:
         permissoes_atuais=lambda: {},
     )
     assert "Permissões" in registro.get("modo_pilot")(ligar=True)
+
+
+# ------------------------------------------------------- achados da revisao
+def test_mouse_fica_parado_ate_nova_fala(ligado: PilotTools, backend: FakeBackend) -> None:
+    ligado.pilot_clicar(nome="Sete")
+    backend.pos = (500, 500)
+    assert ligado.pilot_clicar(nome="Mais") == p.MSG_MOUSE
+    assert ligado.pilot_clicar(nome="Mais") == p.MSG_MOUSE
+    assert ligado.pilot_teclas("tab") == p.MSG_MOUSE
+    assert ligado.pilot_digitar("1") == p.MSG_MOUSE
+    assert len(backend.cliques) == 1 and backend.teclas == [] and backend.digitado == []
+    ligado.nova_fala()
+    assert "Feito" in ligado.pilot_clicar(nome="Mais")
+
+
+def test_digitar_recusa_botao(ligado: PilotTools, backend: FakeBackend) -> None:
+    assert "não é um campo de texto" in ligado.pilot_digitar("oi", campo="Enviar", app="whatsapp")
+    ligado.pilot_ver_janela("whatsapp")
+    assert "não é um campo de texto" in ligado.pilot_digitar("oi", numero=2, app="whatsapp")
+    assert backend.cliques == [] and backend.digitado == []
+
+
+def test_esc_para_a_digitacao_no_meio(
+    ligado: PilotTools, backend: FakeBackend, piloto: p.Pilot
+) -> None:
+    def no_meio(feito: str) -> None:
+        if len(feito) == 3:
+            piloto.parar(p.MSG_ESC)
+
+    backend.ao_digitar = no_meio
+    resposta = ligado.pilot_digitar("abcdefghij", campo="mensagem", app="whatsapp")
+    assert resposta.startswith(p.MSG_ESC) and "meio da digitação" in resposta
+    assert backend.digitado == ["abc"]
+    assert not piloto.ligado
+
+
+def test_enter_olha_o_foco_da_janela_alvo(
+    ligado: PilotTools, backend: FakeBackend, confirma: Confirmacoes
+) -> None:
+    focos = {CALC.hwnd: None, CHAT.hwnd: p.Foco("Edit", "Digite uma mensagem", False)}
+    original = backend.focar
+
+    def focar(janela: p.Janela) -> bool:
+        ok = original(janela)
+        backend.foco_ = focos.get(janela.hwnd)
+        return ok
+
+    backend.focar = focar  # type: ignore[method-assign]
+    backend.foco_ = None  # a calculadora esta na frente, sem caixa de texto
+    confirma.resposta = False
+    assert ligado.pilot_teclas("enter", app="whatsapp") == MSG_NEGADO
+    assert backend.teclas == []
+
+
+@pytest.mark.parametrize("tecla", ["enter", "space"])
+def test_enter_ou_espaco_em_botao_arriscado_pede_sim(
+    ligado: PilotTools, backend: FakeBackend, confirma: Confirmacoes, tecla: str
+) -> None:
+    backend.foco_ = p.Foco("Button", "Excluir histórico", False)
+    confirma.resposta = False
+    assert ligado.pilot_teclas(tecla) == MSG_NEGADO
+    assert "Excluir histórico" in confirma.pedidos[0]
+    backend.foco_ = p.Foco("Button", "Sete", False)
+    assert "Apertei" in ligado.pilot_teclas(tecla)

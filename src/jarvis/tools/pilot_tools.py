@@ -178,6 +178,11 @@ class PilotTools:
             controle, erro = self._pilot.achar(janela, _inteiro(numero), str(campo or ""))
             if controle is None:
                 return erro
+            if controle.tipo not in p.TIPOS_EDITAVEIS:
+                return (
+                    f"{controle.nome[:60]!r} não é um campo de texto. Para clicar nele, use "
+                    "pilot_clicar."
+                )
             if controle.senha or p.campo_secreto(controle.nome):
                 return "Esse é um campo de senha ou código: não digito isso. O senhor digita."
         if p.eh_navegador(janela) and self._veio_de_outro_lugar(janela.hwnd):
@@ -216,8 +221,17 @@ class PilotTools:
             return recusa
         texto = "+".join(combinacao)
         motivo = ""
+        if texto in p.TECLAS_ATIVAM and not self._pilot.focar(janela):
+            # o foco que importa e o DA janela-alvo: sem trazer ela para a frente, nao aperta
+            return f"O Windows não me deixou trazer {janela.titulo[:60]} para a frente."
+        botao = self._pilot.botao_arriscado_no_foco() if texto in p.TECLAS_ATIVAM else ""
         if texto in p.TECLAS_ARRISCADAS:
             motivo = "Isso pode fechar ou apagar algo."
+        elif botao:
+            motivo = (
+                f"O botão “{botao[:60]}” está selecionado: isso pode apagar, enviar, comprar ou "
+                "instalar algo."
+            )
         elif texto in ("enter", "ctrl+enter"):
             envia = self._pilot.enter_envia(janela)
             if envia:

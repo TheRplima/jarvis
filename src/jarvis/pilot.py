@@ -92,7 +92,7 @@ class Backend(Protocol):
     def textos(self, janela: Janela) -> list[str]: ...
     def focar(self, janela: Janela) -> bool: ...
     def clicar_em(self, x: int, y: int, duplo: bool, direito: bool) -> None: ...
-    def escrever(self, texto: str) -> None: ...
+    def escrever(self, texto: str, cancelar: Callable[[], bool]) -> None: ...
     def apertar(self, teclas: list[str]) -> None: ...
     def foco(self) -> Foco | None: ...
     def cursor(self) -> tuple[int, int]: ...
@@ -270,7 +270,9 @@ TECLAS_ARRISCADAS: frozenset[str] = frozenset(
     }
 )
 TECLAS_PROIBIDAS: frozenset[str] = frozenset({"ctrl+shift+esc", "ctrl+alt+delete", "alt+tab"})
-_ENVIAR = frozenset({"enter", "ctrl+enter"})
+# Teclas que acionam o controle com o foco (um botao "Excluir" selecionado, por exemplo).
+TECLAS_ATIVAM: frozenset[str] = frozenset({"enter", "ctrl+enter", "space"})
+TIPOS_EDITAVEIS: frozenset[str] = frozenset({"Edit", "Document", "ComboBox"})
 
 
 class TeclaInvalida(ValueError):
@@ -327,6 +329,7 @@ class _Estado:
     ref_mouse: tuple[int, int] | None = None
     ultima_acao: float = 0.0
     parado_por: str = ""
+    interrompido: bool = False  # o senhor mexeu o mouse: nada ate ele falar de novo
     janelas_lidas: set[int] = field(default_factory=set)
     mostrados: dict[int, list[Controle]] = field(default_factory=dict)
 
@@ -426,6 +429,7 @@ class Pilot:
             self._estado.acoes_na_fala = 0
             self._estado.ref_mouse = None
             self._estado.janelas_lidas.clear()
+            self._estado.interrompido = False
             if self._estado.parado_por == MSG_MOUSE:
                 self._estado.parado_por = ""
 
@@ -489,12 +493,15 @@ class Pilot:
             return MSG_ESTA_DESLIGADO
         with self._trava:
             est = self._estado
+            if est.interrompido:
+                return MSG_MOUSE
             if est.acoes_na_fala >= MAX_ACOES_POR_FALA:
                 return MSG_ACOES_DEMAIS
             if est.ref_mouse is not None and self._relogio() - est.ultima_acao < SEQUENCIA_S:
                 x, y = self.backend.cursor()
                 if abs(x - est.ref_mouse[0]) + abs(y - est.ref_mouse[1]) > MOVEU_PX:
                     est.ref_mouse = None
+                    est.interrompido = True
                     return MSG_MOUSE
         return None
 
@@ -506,6 +513,15 @@ class Pilot:
         """O senhor clicou no "Sim": o mouse mexeu por causa disso, nao para parar."""
         with self._trava:
             self._estado.ref_mouse = None
+
+    def _cancelado(self) -> bool:
+        """Durante a digitacao: o senhor apertou Esc 2x (ou o modo desligou)?"""
+        with self._trava:
+            return bool(self._estado.parado_por) or not self._estado.ligado
+
+    def focar(self, janela: Janela) -> bool:
+        """Traz a janela para a frente (antes de olhar o foco dela)."""
+        return bool(self.backend.focar(janela))
 
     def _agiu(self) -> None:
         with self._trava:
@@ -644,8 +660,11 @@ class Pilot:
         foco = self.backend.foco()
         if foco is not None and (foco.senha or campo_secreto(foco.nome)):
             return "O campo selecionado é de senha ou código: não digito isso. O senhor digita."
-        self.backend.escrever(texto[:MAX_TEXTO_DIGITADO])
+        self.backend.escrever(texto[:MAX_TEXTO_DIGITADO], self._cancelado)
         self._agiu()
+        motivo = self.tomar_parada()
+        if motivo:
+            return motivo + " Parei no meio da digitação."
         onde = f"em {controle.nome[:40]!r}" if controle is not None else "no campo selecionado"
         return f"Digitei {onde} ({janela.titulo[:60]})."
 
@@ -661,6 +680,13 @@ class Pilot:
         self._agiu()
         onde = f" em {janela.titulo[:60]}" if janela is not None else ""
         return f"Apertei {'+'.join(teclas)}{onde}."
+
+    def botao_arriscado_no_foco(self) -> str:
+        """Nome do botao arriscado com o foco (Enter/Espaco o aciona), ou ""."""
+        foco = self.backend.foco()
+        if foco is None or foco.tipo in _CAIXAS_DE_TEXTO:
+            return ""
+        return foco.nome if clique_arriscado(foco.nome) else ""
 
     def enter_envia(self, janela: Janela) -> str:
         """O que um Enter aqui pode enviar (a razao), ou "" se nao envia nada."""
@@ -1019,8 +1045,11 @@ class BackendWindows:
         finally:
             self._restaurar_dpi(antigo)
 
-    def escrever(self, texto: str) -> None:
-        """Digita qualquer texto Unicode com eventos reais (sem area de transferencia)."""
+    def escrever(self, texto: str, cancelar: Callable[[], bool] = lambda: False) -> None:
+        """Digita qualquer texto Unicode com eventos reais (sem area de transferencia).
+
+        ``cancelar`` e conferido a cada letra: Esc 2x para a digitacao no meio.
+        """
         from ctypes import wintypes
 
         ct = self._ctypes
@@ -1041,6 +1070,8 @@ class BackendWindows:
             _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
         for ch in texto:
+            if cancelar():
+                return
             if ch == "\n":
                 self.apertar(["shift", "enter"])  # quebra de linha nunca envia sozinha
                 continue
