@@ -40,13 +40,14 @@ Issues = "https://github.com/mateusmirandaia/jarvis/issues"
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
 # Palavra de ativacao ("Hey Jarvis"): detector local, sem internet depois de baixar o modelo.
-ativacao = ["openwakeword>=0.6,<0.7"]
+ativacao = ["openwakeword>=0.6,<0.7", "onnxruntime>=1.16,<2"]
 # Olhar pela camera (webcam): OpenCV sem janelas, so para tirar a foto.
 camera = ["opencv-python-headless>=4.10,<6"]
 
 [project.scripts]
 jarvis = "jarvis.__main__:main"
 jarvis-treinar-ativacao = "jarvis.treinar_ativacao:main"
+jarvis-cadastrar-voz = "jarvis.cadastrar_voz:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

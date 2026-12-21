@@ -28,6 +28,12 @@ desta casa (``ativacao_pessoal``), que o Jarvis junta e refaz sozinho com o uso
 (``aprendizado_ativacao``). No modo ``pessoal`` ele decide sozinho (chamada so "Jarvis"); no
 modo ``verificar`` o modelo pronto dispara e o pessoal confirma. Enquanto o pessoal nao passa
 na validacao, vale o modelo pronto, e as ativacoes dele ja viram amostras.
+
+Voz do dono (``voz_dono``): com o cadastro feito, a palavra nao acorda na hora. O portao
+segura ~1,5 s depois dela (o comeco do pedido), compara a voz da chamada + pedido com a do
+dono e so entao abre a janela, mandando ao Google tudo o que segurou (o pedido chega inteiro).
+Outra voz (TV, video, visita): volta a dormir sem mandar nada. Fala curta demais para julgar
+(so "Jarvis" e silencio): deixa passar.
 """
 
 from __future__ import annotations
@@ -68,6 +74,10 @@ AQUECER_QUADROS = 18
 SEGUIDAS_PESSOAL = 2
 MODOS = ("pessoal", "verificar")
 MODO_PADRAO = "pessoal"
+# Voz do dono: audio julgado = o fim do que veio antes do disparo (a propria chamada) + o que
+# vem logo depois (o comeco do pedido). Enquanto isso, nada vai ao Google.
+VOZ_ANTES_S = 1.0
+VOZ_DEPOIS_S = 1.5
 
 
 BIP_HZ = 880.0
@@ -383,6 +393,9 @@ class PortaoAtivacao:
         teto_s: segundos maximos de uma janela desde a palavra (ou o chamado). Passado o
             teto, a janela fecha na primeira pausa (nada ocupado), mesmo com gente falando.
         relogio: relogio monotonic (testes trocam).
+        verificador: voz do dono. Recebe o PCM16 da chamada + comeco do pedido e devolve
+            True (dono), False (outra voz: volta a dormir) ou None (nao deu para julgar: deixa
+            passar). None = sem verificacao (acorda na hora, como antes).
     """
 
     def __init__(
@@ -393,8 +406,20 @@ class PortaoAtivacao:
         ocupado: Callable[[], bool] = lambda: False,
         teto_s: float = TETO_PADRAO_S,
         relogio: Callable[[], float] = time.monotonic,
+        verificador: Callable[[bytes], bool | None] | None = None,
     ) -> None:
         passo = max(segundos_por_pedaco, 1e-3)
+        self._verificador = verificador
+        self._voz_antes = max(1, round(VOZ_ANTES_S / passo))
+        self._voz_depois = max(1, round(VOZ_DEPOIS_S / passo))
+        self._verificando = False
+        self._voz: list[bytes] = []  # o que o verificador vai julgar (bruto)
+        self._segurado: list[bytes] = []  # o que vai ao Google se for o dono
+        self._depois = 0
+        # Audio do detector no instante do disparo (o aprendizado espera a chamada no fim;
+        # com a verificacao, o "acordou" sai ~1,5 s depois).
+        self.trecho_disparo: bytes | None = None
+        self.voz_resultado: bool | None = None  # ultimo veredito (log)
         self._detector = detector
         self._pre: deque[bytes] = deque(maxlen=max(1, round(PRE_S / passo)))
         self._janela = max(1.0, float(janela_s))
@@ -411,12 +436,26 @@ class PortaoAtivacao:
     def acordado(self) -> bool:
         return self._acordado
 
+    @property
+    def verificando(self) -> bool:
+        """Ouviu a palavra e esta conferindo se a voz e a do dono (nada vai ao Google)."""
+        return self._verificando
+
+    @property
+    def confere_voz(self) -> bool:
+        return self._verificador is not None
+
+    def _parar_verificacao(self) -> None:
+        self._verificando = False
+        self._voz, self._segurado, self._depois = [], [], 0
+
     def atividade(self) -> None:
         """Algo aconteceu na conversa (o senhor falou, o modelo respondeu): adia o fechamento."""
         self._ultima = self._relogio()
 
     def acordar(self) -> None:
         """Abre a janela agora, sem a palavra (renovacao da sessao no meio da conversa)."""
+        self._parar_verificacao()
         self._acordado = True
         self._chamado = False
         self._pre.clear()
@@ -432,6 +471,7 @@ class PortaoAtivacao:
         """Fecha a janela e esquece o audio guardado (ex.: botao de mudo)."""
         self._acordado = False
         self._chamado = False
+        self._parar_verificacao()
         self._pre.clear()
         self._reiniciar_detector()
 
@@ -458,7 +498,9 @@ class PortaoAtivacao:
 
         Returns:
             ``evento``: ``"acordou"`` (palavra), ``"chamado"`` (ele puxou conversa),
-            ``"renovou"`` (palavra dita de novo com a janela aberta), ``"dormiu"`` ou ``""``.
+            ``"renovou"`` (palavra dita de novo com a janela aberta), ``"dormiu"``,
+            ``"verificando"`` (ouviu a palavra; conferindo a voz), ``"recusou"`` (nao era a
+            voz do dono) ou ``""``.
             Dormindo: lista vazia (nada vai ao Google). Acordando pela palavra: o audio
             guardado + o pedaco atual.
         """
@@ -484,13 +526,51 @@ class PortaoAtivacao:
                 return [], "dormiu"
             return list(a_enviar), evento
         if self._chamado:  # lembrete, reconexao, botao da tela: o senhor pode responder
+            segurado = self._segurado if self._verificando else []
             self.acordar()
-            return list(a_enviar), "chamado"
+            return [*segurado, *a_enviar], "chamado"
+        if self._verificando:
+            return self._verificar(bruto, a_enviar)
         self._pre.append(bruto)
         if not self._ouviu(bruto):
             return [], ""
         guardado = list(self._pre)
         self.nota = _nota_do(self._detector)
+        self.trecho_disparo = None
+        if self._verificador is None:
+            self.acordar()
+            self._reiniciar_detector()  # nao dispara de novo com o mesmo audio
+            return guardado, "acordou"
+        trecho = getattr(self._detector, "trecho", None)
+        try:
+            self.trecho_disparo = trecho() if callable(trecho) else None
+        except Exception:  # noqa: BLE001 - so serve ao aprendizado
+            self.trecho_disparo = None
+        self._reiniciar_detector()
+        self._pre.clear()
+        self._verificando = True
+        self._voz = guardado[-self._voz_antes :]
+        self._segurado = guardado
+        self._depois = 0
+        return [], "verificando"
+
+    def _verificar(self, bruto: bytes, a_enviar: list[bytes]) -> tuple[list[bytes], str]:
+        """Segura o audio ate ter o comeco do pedido; entao julga a voz e abre ou dorme."""
+        self._voz.append(bruto)
+        self._segurado.extend(a_enviar)
+        self._depois += 1
+        if self._depois < self._voz_depois:
+            return [], ""
+        assert self._verificador is not None
+        try:
+            resultado = self._verificador(b"".join(self._voz))
+        except Exception:  # noqa: BLE001 - verificacao com problema nunca deixa o Jarvis surdo
+            logger.warning("falha na verificação de voz", exc_info=True)
+            resultado = None
+        self.voz_resultado = resultado
+        if resultado is False:
+            self.dormir()
+            return [], "recusou"
+        segurado = self._segurado
         self.acordar()
-        self._reiniciar_detector()  # nao dispara de novo com o mesmo audio
-        return guardado, "acordou"
+        return segurado, "acordou"

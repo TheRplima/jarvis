@@ -10,6 +10,19 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Voz do dono**: com a palavra de ativação ligada e a voz cadastrada, a palavra só acorda o
+  Jarvis quando quem chamou foi o senhor; a TV, um vídeo ou uma visita dizendo "Jarvis" não
+  abrem conversa. Depois da palavra (o bip continua na hora), ele segura ~1,5 s do pedido,
+  compara a voz da chamada + pedido com a impressão cadastrada e só então manda tudo ao Google
+  (o pedido chega inteiro); outra voz volta a dormir sem mandar nada. Fala curta demais para
+  julgar (só "Jarvis" e silêncio) passa. Cadastro sem falar nada:
+  `python -m jarvis.cadastrar_voz das-gravacoes` (usa a fala e a TV gravadas no treino da
+  palavra; a TV calibra o limiar); ou `gravar` (3 frases), `testar`, `status`, `esquecer`.
+  Tudo no PC em `%APPDATA%\Jarvis\voz`; o modelo (WeSpeaker ResNet34, 26 MB, CC BY 4.0) é
+  baixado uma vez e conferido pelo SHA-256. `JARVIS_VOZ_DONO=nao` desliga;
+  `JARVIS_LIMIAR_VOZ` ajusta. A nota de cada chamada vai para o log. Ideia do OpenUltron
+  (Apache 2.0).
+
 - **Palavra de ativação própria, que aprende com o uso** (etapa 2): um modelo pessoal treinado
   com o áudio da casa reconhece a chamada do senhor (padrão: só "Jarvis", `JARVIS_ATIVACAO_MODO=
   pessoal`; `verificar` = o "Hey Jarvis" pronto dispara e o pessoal confirma). Largada com

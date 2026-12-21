@@ -571,6 +571,8 @@ prender as escolhas da janela. Tire o `#` só das linhas que quiser forçar.
 | `ELEVENLABS_MODEL` | Modelo de voz do ElevenLabs | `eleven_flash_v2_5` |
 | `JARVIS_RESPOSTA_TIMEOUT_S` | Segundos sem resposta do Google até tocar o aviso de internet e reconectar (3 a 120) | `12` |
 | `JARVIS_PREBUFFER_MS` | Áudio (ms) que ele junta antes de começar a falar, para a voz não engasgar com a internet oscilando (0 a 600; 0 desliga) | `160` |
+| `JARVIS_VOZ_DONO` | Com a voz cadastrada (`python -m jarvis.cadastrar_voz das-gravacoes`), a palavra de ativação só acorda com a sua voz; `nao` desliga | `sim` (vale só com cadastro) |
+| `JARVIS_LIMIAR_VOZ` | Semelhança mínima com a sua voz (0,1 a 0,9). Vazio = o calibrado no cadastro | calibrado |
 | `JARVIS_LOG_DETALHADO` | `1` grava no log o que você disse, o que ele respondeu e cada ação (com tempo); `0` desliga | `1` pelo código, `0` no instalador |
 
 ### Gerar o instalador
@@ -810,6 +812,12 @@ Jarvis foi idealizado, produzido e é mantido por **Mateus Maia Miranda**, Engen
 Software Sênior e Especialista em IA ([@mateusmirandaia.ia](https://www.instagram.com/mateusmirandaia.ia/)).
 A leitura de sites da versão 1.0 foi baseada na contribuição de
 [douglas13091982-bit](https://github.com/douglas13091982-bit) (PR #1).
+A verificação da voz do dono foi adaptada do [OpenUltron](https://github.com/codeWithNitish01/OpenUltron)
+(Apache 2.0, `src/ultron/voice_id.py`) e usa o modelo
+[WeSpeaker ResNet34 (VoxCeleb)](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM)
+dos autores do [WeSpeaker](https://github.com/wenet-e2e/wespeaker), licença
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), baixado na primeira vez e usado sem
+modificação.
 
 "Jarvis" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
 A voz padrão é uma voz pronta do Google (não clonada de ator) e o visual é original.
