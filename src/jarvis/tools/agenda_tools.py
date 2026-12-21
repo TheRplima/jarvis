@@ -52,6 +52,7 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
         *NOMES_DAS_FERRAMENTAS,
         "current_time",
         "desfazer",
+        "avaliar_ativacao",
     }
 )
 # Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).

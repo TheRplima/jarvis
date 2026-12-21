@@ -302,6 +302,17 @@ def _detector(notas: list[float], seguidas: int = 2) -> tuple[Any, ModeloFalso]:
     detector._resto = b""
     detector._acima = 0
     detector._pico = 0.0
+    detector._desde_pico = 0
+    detector._base_disparou = False
+    detector.modo = "pessoal"
+    detector.limiar_pessoal = 0.0
+    detector.ultima_info = {}
+    detector._ao_evento = None
+    detector._anel = at.deque(maxlen=at.ANEL_QUADROS)
+    detector._trava_anel = at.threading.Lock()
+    detector._caminho_pessoal = None
+    detector._pessoal = None
+    detector._aquecendo = 0
     modelo = ModeloFalso(notas)
     detector._modelo = modelo
     return detector, modelo
@@ -519,3 +530,48 @@ def test_listen_bip_ao_ouvir_a_palavra(tmp_path: Path, monkeypatch: pytest.Monke
     with pytest.raises(ConnectionError):
         asyncio.run(jarvis._listen(SessaoFalsa()))
     assert bips == [1]
+
+
+class DetectorComTrecho(DetectorFalso):
+    """Como o openWakeWord com o aprendizado: guarda o audio e a nota do disparo."""
+
+    ultima_info = {"nota": 0.9}
+
+    def trecho(self) -> bytes:
+        return b"".join(self.ouvidos[-3:])
+
+
+def test_listen_passa_disparo_e_fim_da_janela_ao_aprendizado(tmp_path: Path) -> None:
+    from jarvis.assistants import aprendizado_ativacao as ap
+
+    jarvis = _assistente(tmp_path, janela_conversa_s=5.0)
+    relogio = Relogio()
+    jarvis._clock = relogio
+    jarvis._detector = DetectorComTrecho(gatilho=b"HJHJ")
+    eventos: list[str] = []
+
+    class ColetorEspiao(ap.Coletor):
+        def disparo(self, audio: bytes, info: dict[str, Any]) -> None:
+            eventos.append(f"disparo {audio!r} {info['nota']}")
+
+        def dormiu(self) -> None:
+            eventos.append("dormiu")
+
+        def fundo(self, trecho: Any) -> None:
+            eventos.append("fundo")
+
+    jarvis._coletor = ColetorEspiao(tmp_path / "ativ", sincrono=True)
+    audio = AudioFalso([b"aaaa", b"HJHJ", b"bbbb", b"cccc"])
+    original = audio.read_mic
+
+    def ler() -> bytes:
+        dado = original()
+        if dado == b"cccc":
+            relogio.agora += 6
+        return dado
+
+    audio.read_mic = ler  # type: ignore[method-assign]
+    jarvis.audio = audio  # type: ignore[assignment]
+    with pytest.raises(ConnectionError):
+        asyncio.run(jarvis._listen(SessaoFalsa()))
+    assert eventos == ["fundo", "disparo b'aaaaHJHJ' 0.9", "dormiu"]

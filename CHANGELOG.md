@@ -10,6 +10,19 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Palavra de ativação própria, que aprende com o uso** (etapa 2): um modelo pessoal treinado
+  com o áudio da casa reconhece a chamada do senhor (padrão: só "Jarvis", `JARVIS_ATIVACAO_MODO=
+  pessoal`; `verificar` = o "Hey Jarvis" pronto dispara e o pessoal confirma). Largada com
+  `python -m jarvis.treinar_ativacao gravar` (30 chamadas, 1 min da sua fala, 2 min de TV) e
+  `relatorio`. Depois ele aprende sozinho: ativação seguida de pedido no tempo de costume do
+  senhor e resposta vira chamada; ninguém falou ou o Jarvis ficou quieto (TV) vira negativo;
+  quase-disparo seguido de chamada vira "chamada perdida"; "não te chamei"/"foi a TV" (ferramenta
+  `avaliar_ativacao`) corrige o último; a cada 3 min em espera um trecho do som da casa vira
+  negativo. A cada 25 amostras novas ele treina em segundo plano e só troca de modelo se a
+  validação passar (≥ 80% das chamadas, nenhum disparo nos negativos). Tudo fica no PC em
+  `%APPDATA%\Jarvis\ativacao` (até 1.500 trechos de 3 s por tipo); `JARVIS_APRENDER_ATIVACAO=nao`
+  desliga a coleta. O modelo é um `.npz` só com números (sem pickle).
+
 - **Olhar pela câmera (webcam)**: nova ferramenta `look_through_camera` e permissão **Olhar
   pela câmera** (desligada por padrão). "O que é isso que estou segurando?", "tem alguém na
   sala?": o Jarvis abre a webcam, tira UMA foto (JPEG, só na memória), fecha a câmera e manda

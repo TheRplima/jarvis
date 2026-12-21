@@ -22,6 +22,12 @@ quando a janela fechou NAO reabre a janela (antes, isso encadeava conversas com 
 A sessao Live continua conectada enquanto ele dorme, entao a conversa nao perde o contexto.
 O detector e trocavel: ``modelo`` aceita o nome de um modelo pronto do openWakeWord (padrao
 ``hey_jarvis``) ou o caminho de um ``.onnx`` treinado (ex.: so "Jarvis").
+
+Modelo pessoal (etapa 2): por cima do modelo pronto roda um classificador treinado com o audio
+desta casa (``ativacao_pessoal``), que o Jarvis junta e refaz sozinho com o uso
+(``aprendizado_ativacao``). No modo ``pessoal`` ele decide sozinho (chamada so "Jarvis"); no
+modo ``verificar`` o modelo pronto dispara e o pessoal confirma. Enquanto o pessoal nao passa
+na validacao, vale o modelo pronto, e as ativacoes dele ja viram amostras.
 """
 
 from __future__ import annotations
@@ -52,6 +58,16 @@ QUADRO_BYTES = 1280 * 2
 QUASE_FRACAO = 0.6
 # Audio guardado antes da deteccao: a propria palavra (~0,8 s) + o comeco do pedido.
 PRE_S = 1.5
+# Audio que o detector guarda para o aprendizado (~3 s em quadros de 80 ms).
+ANEL_QUADROS = 38
+# De quanto em quanto tempo o detector confere se o treino gravou um modelo pessoal novo.
+CONFERIR_PESSOAL_S = 30.0
+AQUECER_QUADROS = 18
+# Modelo pessoal sozinho: 2 quadros seguidos (no teste com voz sintetica, 1 quadro deixava
+# passar fala sem a chamada; 2 nao perderam nenhuma chamada).
+SEGUIDAS_PESSOAL = 2
+MODOS = ("pessoal", "verificar")
+MODO_PADRAO = "pessoal"
 
 
 BIP_HZ = 880.0
@@ -117,7 +133,7 @@ class ErroAtivacao(RuntimeError):
 
 
 class DetectorOpenWakeWord:
-    """Detector local com openWakeWord (ONNX na CPU).
+    """Detector local com openWakeWord (ONNX na CPU), com o modelo pessoal por cima.
 
     Args:
         modelo: nome de modelo pronto (``hey_jarvis``) ou caminho de um arquivo ``.onnx``.
@@ -126,6 +142,15 @@ class DetectorOpenWakeWord:
             juntado em quadros inteiros de 1280 amostras antes de ir ao modelo, para cada
             nota ser de um quadro novo (com pedacos menores o openWakeWord repete a nota
             anterior e a contagem sairia errada).
+        modelo_pessoal: caminho do ``modelo_pessoal.npz`` (veja ``ativacao_pessoal``). Pode
+            ainda nao existir: o detector confere o arquivo de tempos em tempos e passa a usar
+            o modelo assim que o treino grava um aprovado (e o novo, quando e refeito).
+        modo: com o modelo pessoal pronto, ``"pessoal"`` = ele decide sozinho (chamada so
+            "Jarvis"); ``"verificar"`` = o modelo pronto dispara e o pessoal confirma.
+            Sem modelo pessoal, vale o modelo pronto.
+        limiar_pessoal: limiar do modelo pessoal; 0 usa o que o treino escolheu.
+        ao_evento: ``(tipo, audio, info)`` para o aprendizado: ``"quase"`` (nota alta sem
+            disparar) e ``"rejeitado"`` (o pronto disparou e o pessoal recusou).
 
     Raises:
         ErroAtivacao: openWakeWord nao instalado ou modelo indisponivel.
@@ -136,6 +161,10 @@ class DetectorOpenWakeWord:
         modelo: str = MODELO_PADRAO,
         limiar: float = LIMIAR_PADRAO,
         seguidas: int = SEGUIDAS_PADRAO,
+        modelo_pessoal: Path | None = None,
+        modo: str = MODO_PADRAO,
+        limiar_pessoal: float = 0.0,
+        ao_evento: Callable[[str, bytes, dict[str, Any]], None] | None = None,
     ) -> None:
         try:
             import numpy as np
@@ -149,10 +178,25 @@ class DetectorOpenWakeWord:
         self._np = np
         self.limiar = float(limiar)
         self.seguidas = max(1, int(seguidas))
+        self.modo = modo if modo in MODOS else MODO_PADRAO
+        self.limiar_pessoal = float(limiar_pessoal)
         self.ultima_nota = 0.0  # nota maxima do ultimo disparo (vai para o log)
+        self.ultima_info: dict[str, Any] = {}
+        self._ao_evento = ao_evento
         self._resto = b""
         self._acima = 0  # quadros seguidos acima do limiar
         self._pico = 0.0  # maior nota do trecho atual (disparo ou quase)
+        self._desde_pico = 0  # quadros desde o pico (para achar a palavra no trecho)
+        self._base_disparou = False  # o modelo pronto passou do limiar neste trecho
+        # Depois de reiniciar, o extrator enche a janela com ruido: o modelo pessoal so vale
+        # quando a janela inteira ja e audio de verdade (16 quadros, 1,28 s).
+        self._aquecendo = AQUECER_QUADROS
+        self._anel: deque[bytes] = deque(maxlen=ANEL_QUADROS)
+        self._trava_anel = threading.Lock()  # trecho() pode vir de outra thread
+        self._caminho_pessoal = modelo_pessoal
+        self._pessoal: Any = None
+        self._mtime_pessoal = 0.0
+        self._proxima_conferida = 0.0
         arquivo = Path(modelo)
         try:
             if arquivo.suffix.lower() == ".onnx":
@@ -171,43 +215,159 @@ class DetectorOpenWakeWord:
             raise
         except Exception as erro:  # noqa: BLE001 - rede, arquivo corrompido, onnxruntime
             raise ErroAtivacao(f"não consegui carregar o modelo de ativação: {erro}") from erro
+        self._conferir_pessoal(forcar=True)
 
+    # ------------------------------------------------------------ modelo pessoal
+    @property
+    def pessoal_ativo(self) -> bool:
+        return self._pessoal is not None
+
+    def _conferir_pessoal(self, forcar: bool = False) -> None:
+        """Carrega (ou recarrega) o modelo pessoal quando o arquivo aparece ou muda."""
+        if self._caminho_pessoal is None:
+            return
+        agora = time.monotonic()
+        if not forcar and agora < self._proxima_conferida:
+            return
+        self._proxima_conferida = agora + CONFERIR_PESSOAL_S
+        try:
+            mtime = self._caminho_pessoal.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self._mtime_pessoal:
+            return
+        self._mtime_pessoal = mtime
+        from jarvis.assistants.ativacao_pessoal import ModeloPessoal
+
+        try:
+            self._pessoal = ModeloPessoal.carregar(self._caminho_pessoal)
+        except Exception:  # noqa: BLE001 - arquivo ruim: continua com o que tinha
+            logger.warning("modelo pessoal de ativação inválido; mantive o anterior", exc_info=True)
+            return
+        logger.info(
+            "modelo pessoal de ativação carregado (modo %s, limiar %.2f, %s)",
+            self.modo,
+            self._limiar_pessoal(),
+            self._pessoal.info,
+        )
+
+    def _limiar_pessoal(self) -> float:
+        if self.limiar_pessoal > 0:
+            return self.limiar_pessoal
+        return float(self._pessoal.limiar) if self._pessoal is not None else 1.0
+
+    def _nota_pessoal(self) -> float | None:
+        if self._pessoal is None:
+            return None
+        if self._aquecendo > 0:
+            self._aquecendo -= 1
+            return 0.0
+        try:
+            return self._pessoal.nota(self._modelo.preprocessor.get_features(16))
+        except Exception:  # noqa: BLE001 - modelo pessoal com problema: segue sem ele
+            logger.warning("falha no modelo pessoal de ativação; desliguei", exc_info=True)
+            self._pessoal = None
+            return None
+
+    def trecho(self) -> bytes:
+        """Os ultimos ~3 s de audio que o detector ouviu (para o aprendizado)."""
+        with self._trava_anel:
+            return b"".join(self._anel)
+
+    def _avisar(self, tipo: str, info: dict[str, Any]) -> None:
+        if self._ao_evento is None:
+            return
+        try:
+            self._ao_evento(tipo, self.trecho(), info)
+        except Exception:  # noqa: BLE001 - aprendizado nunca derruba o microfone
+            logger.debug("falha ao avisar o aprendizado da ativação", exc_info=True)
+
+    # ------------------------------------------------------------ deteccao
     def detectou(self, pcm: bytes) -> bool:
+        self._conferir_pessoal()
         self._resto += pcm
         disparou = False
         while len(self._resto) >= QUADRO_BYTES and not disparou:
             quadro, self._resto = self._resto[:QUADRO_BYTES], self._resto[QUADRO_BYTES:]
+            with self._trava_anel:
+                self._anel.append(quadro)
             amostras = self._np.frombuffer(quadro, dtype=self._np.int16)
             notas = self._modelo.predict(amostras)
-            disparou = self._contar(max((float(n) for n in notas.values()), default=0.0))
+            base = max((float(n) for n in notas.values()), default=0.0)
+            disparou = self._decidir(base, self._nota_pessoal())
         return disparou
 
-    def _contar(self, nota: float) -> bool:
+    def _decidir(self, base: float, pessoal: float | None) -> bool:
+        """Junta as duas notas conforme o modo e conta os quadros seguidos."""
+        if pessoal is None:
+            return self._contar(base, self.limiar, {"base": base})
+        info = {"base": base, "pessoal": pessoal, "modo": self.modo}
+        limiar_p = self._limiar_pessoal()
+        if self.modo == "pessoal":
+            disparou = self._contar(pessoal, limiar_p, info, max(self.seguidas, SEGUIDAS_PESSOAL))
+            if base >= self.limiar and not disparou and not self._base_disparou:
+                self._base_disparou = True
+                logger.info(
+                    "palavra de ativação: recusada pelo modelo pessoal (pronto %.2f, pessoal %.2f)",
+                    base,
+                    pessoal,
+                )
+                self._avisar("rejeitado", info)
+            elif base < self.limiar * QUASE_FRACAO:
+                self._base_disparou = False
+            return disparou
+        # verificar: o pronto dispara, o pessoal confirma
+        if base >= self.limiar and pessoal < limiar_p:
+            if not self._base_disparou:
+                self._base_disparou = True
+                logger.info(
+                    "palavra de ativação: recusada pelo modelo pessoal (pronto %.2f, pessoal %.2f)",
+                    base,
+                    pessoal,
+                )
+                self._avisar("rejeitado", info)
+            self._acima = 0
+            return False
+        if base < self.limiar * QUASE_FRACAO:
+            self._base_disparou = False
+        return self._contar(base, self.limiar, info)
+
+    def _contar(
+        self, nota: float, limiar: float, info: dict[str, Any], seguidas: int | None = None
+    ) -> bool:
         """Conta quadros seguidos acima do limiar; registra quase-disparos no log.
 
         Um "trecho" e uma sequencia de quadros com nota de pelo menos ``QUASE_FRACAO`` do
-        limiar. Quando o trecho acaba sem disparar, a maior nota dele vai para o log.
+        limiar. Quando o trecho acaba sem disparar, a maior nota dele vai para o log (e o
+        audio vai para o aprendizado, caso o senhor repita a chamada logo depois).
         """
-        piso = self.limiar * QUASE_FRACAO
+        piso = limiar * QUASE_FRACAO
         if nota < piso:
             if self._pico > 0.0:
                 logger.info(
-                    "palavra de ativação: quase (nota %.2f, limiar %.2f)", self._pico, self.limiar
+                    "palavra de ativação: quase (nota %.2f, limiar %.2f)", self._pico, limiar
                 )
-            self._acima, self._pico = 0, 0.0
+                self._avisar("quase", {"nota": self._pico, "recuo": self._desde_pico})
+            self._acima, self._pico, self._desde_pico = 0, 0.0, 0
             return False
-        self._pico = max(self._pico, nota)
-        self._acima = self._acima + 1 if nota >= self.limiar else 0
-        if self._acima < self.seguidas:
+        if nota > self._pico:
+            self._pico, self._desde_pico = nota, 0
+        else:
+            self._desde_pico += 1
+        self._acima = self._acima + 1 if nota >= limiar else 0
+        if self._acima < (seguidas or self.seguidas):
             return False
         self.ultima_nota = self._pico
-        self._acima, self._pico = 0, 0.0
+        self.ultima_info = dict(info, nota=self._pico)
+        self._acima, self._pico, self._desde_pico = 0, 0.0, 0
         return True
 
     def reiniciar(self) -> None:
         self._modelo.reset()
         self._resto = b""
-        self._acima, self._pico = 0, 0.0
+        self._acima, self._pico, self._desde_pico = 0, 0.0, 0
+        self._base_disparou = False
+        self._aquecendo = AQUECER_QUADROS
 
 
 class PortaoAtivacao:
