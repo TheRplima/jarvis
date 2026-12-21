@@ -10,6 +10,15 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Voz do dono, correção (21/12)**: ao vivo a voz do senhor dava 0,26 a 0,56 (no cadastro,
+  0,67 a 0,89) e ele era recusado várias vezes. Causa: quem chama espera o bip antes de falar, e
+  o trecho julgado (1,5 s fixos) ficava quase só com "Jarvis" e silêncio. Agora a nota usa só a
+  parte falada (sem os silêncios) e o portão espera 1,2 s de fala do pedido depois da palavra
+  (mínimo 1 s, máximo 4 s; sem fala bastante, deixa passar). Os últimos 40 trechos julgados
+  ficam em `%APPDATA%\Jarvis\voz\ultimas` (WAV com a nota no nome) para conferir e recalibrar.
+  `cadastrar_voz das-gravacoes --ignorar-tv 20261220-1802` pula uma gravação "de TV" que era a
+  voz do senhor.
+
 - **Voz do dono**: com a palavra de ativação ligada e a voz cadastrada, a palavra só acorda o
   Jarvis quando quem chamou foi o senhor; a TV, um vídeo ou uma visita dizendo "Jarvis" não
   abrem conversa. Depois da palavra (o bip continua na hora), ele segura ~1,5 s do pedido,

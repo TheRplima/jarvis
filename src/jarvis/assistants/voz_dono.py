@@ -41,6 +41,9 @@ SHA256_MODELO = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec06
 ARQUIVO_MODELO = "voxceleb_resnet34_LM.onnx"
 ARQUIVO_IMPRESSAO = "dono.npy"
 ARQUIVO_PERFIL = "perfil.json"
+# Ultimos trechos julgados ao vivo (WAV com a nota no nome), so no PC, para recalibrar.
+PASTA_ULTIMAS = "ultimas"
+MAX_ULTIMAS = 40
 # No OpenUltron, o dono ficou entre 0,36 e 0,54 e outras vozes perto de 0,1. O cadastro
 # calibra o limiar com a TV gravada no treino da palavra; este e so o ponto de partida.
 LIMIAR_PADRAO = 0.3
@@ -118,6 +121,32 @@ def segundos_de_fala(audio: np.ndarray) -> float:
     return float((rms > 0.15 * pico).sum() * 0.02) if pico > 0 else 0.0
 
 
+def so_fala(audio: np.ndarray) -> np.ndarray:
+    """Junta so os pedacos de 20 ms com voz (com 40 ms de folga de cada lado).
+
+    A impressao de voz de um trecho com muito silencio (ex.: "Jarvis", pausa esperando o bip,
+    pedido) sai diluida: a nota do dono caia de ~0,8 para ~0,4. Sem o silencio, ela fica igual
+    a da fala corrida do cadastro.
+    """
+    audio = np.asarray(audio, dtype=np.float32)
+    quadros = audio[: len(audio) // 320 * 320].reshape(-1, 320)
+    if not len(quadros):
+        return audio
+    rms = np.sqrt((quadros.astype(np.float64) ** 2).mean(axis=1))
+    pico = float(rms.max())
+    if pico <= 0:
+        return audio
+    voz = rms > 0.15 * pico
+    voz = np.convolve(voz.astype(int), np.ones(5, dtype=int), mode="same") > 0
+    juntos = quadros[voz].reshape(-1)
+    return juntos if len(juntos) >= 400 else audio
+
+
+def impressao_de(embutir: Embutidor, audio: np.ndarray) -> np.ndarray:
+    """Impressao de voz de um trecho, so com a parte falada (igual no cadastro e ao vivo)."""
+    return embutir(so_fala(audio))
+
+
 # ------------------------------------------------------------------ modelo
 def baixar_modelo(pasta: Path, obter: Callable[[str], bytes] | None = None) -> Path:
     """Garante o modelo em ``pasta`` conferido pelo SHA-256 (baixa se faltar ou nao bater).
@@ -190,7 +219,7 @@ def impressao(embutir: Embutidor, clipes: Sequence[np.ndarray]) -> np.ndarray:
     """Impressao de voz do dono: a media (normalizada) das impressoes de cada clipe."""
     if not clipes:
         raise ValueError("nenhum clipe de voz")
-    return _unitario(np.mean([embutir(c) for c in clipes], axis=0).astype(np.float32))
+    return _unitario(np.mean([impressao_de(embutir, c) for c in clipes], axis=0).astype(np.float32))
 
 
 def salvar(pasta: Path, dono: np.ndarray, perfil: dict[str, Any]) -> None:
@@ -251,11 +280,18 @@ class VerificadorVoz:
         limiar: semelhanca minima para ser o dono.
     """
 
-    def __init__(self, embutir: Embutidor, dono: np.ndarray, limiar: float) -> None:
+    def __init__(
+        self,
+        embutir: Embutidor,
+        dono: np.ndarray,
+        limiar: float,
+        guardar_em: Path | None = None,
+    ) -> None:
         self._embutir = embutir
         self._dono = _unitario(np.asarray(dono, dtype=np.float32))
         self.limiar = float(limiar)
         self.ultima_nota: float | None = None
+        self._guardar_em = guardar_em
 
     @classmethod
     def carregar(cls, pasta: Path | None = None, limiar: float = 0.0) -> VerificadorVoz | None:
@@ -276,14 +312,14 @@ class VerificadorVoz:
             raise ErroVoz(f"modelo de voz ausente em {modelo}; rode o cadastro de novo")
         if limiar <= 0:
             limiar = float(ler_perfil(pasta).get("limiar") or LIMIAR_PADRAO)
-        return cls(ModeloVoz(modelo), np.load(arquivo), limiar)
+        return cls(ModeloVoz(modelo), np.load(arquivo), limiar, guardar_em=pasta / PASTA_ULTIMAS)
 
     def nota(self, pcm: bytes | np.ndarray) -> float | None:
         """Semelhanca com o dono (-1..1), ou None quando nao da para julgar (pouca fala)."""
         audio = pcm_para_float(pcm)
         if segundos_de_fala(audio) < MIN_FALA_S:
             return None
-        return float(self._embutir(audio) @ self._dono)
+        return float(impressao_de(self._embutir, audio) @ self._dono)
 
     def e_dono(self, pcm: bytes | np.ndarray) -> bool | None:
         """True = dono, False = outra voz, None = nao deu para julgar (ou o modelo falhou)."""
@@ -294,6 +330,30 @@ class VerificadorVoz:
             self.ultima_nota = None
             return None
         self.ultima_nota = nota
+        self._guardar(pcm, nota)
         if nota is None:
             return None
         return nota >= self.limiar
+
+    def _guardar(self, pcm: bytes | np.ndarray, nota: float | None) -> None:
+        """Guarda o trecho julgado (ultimos ``MAX_ULTIMAS``) para conferir e recalibrar."""
+        if self._guardar_em is None:
+            return
+        try:
+            import wave
+            from datetime import datetime
+
+            self._guardar_em.mkdir(parents=True, exist_ok=True)
+            rotulo = "curta" if nota is None else f"{nota:.2f}"
+            nome = f"{datetime.now():%Y%m%d-%H%M%S-%f}_{rotulo}.wav"
+            dados = (np.clip(pcm_para_float(pcm), -1, 1) * 32767).astype(np.int16).tobytes()
+            with wave.open(str(self._guardar_em / nome), "wb") as arquivo:
+                arquivo.setnchannels(1)
+                arquivo.setsampwidth(2)
+                arquivo.setframerate(TAXA)
+                arquivo.writeframes(dados)
+            antigos = sorted(self._guardar_em.glob("*.wav"))[:-MAX_ULTIMAS]
+            for velho in antigos:
+                velho.unlink(missing_ok=True)
+        except Exception:  # noqa: BLE001 - diagnostico nunca atrapalha a conversa
+            logger.debug("falha ao guardar o trecho da voz", exc_info=True)

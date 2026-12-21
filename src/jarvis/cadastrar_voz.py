@@ -43,10 +43,12 @@ def _clipes_de_fala(audio: np.ndarray) -> list[np.ndarray]:
     return [t for t in trechos if vd.segundos_de_fala(t) >= vd.MIN_FALA_S]
 
 
-def _ler_pasta(raiz: Path, origem: str) -> list[np.ndarray]:
+def _ler_pasta(raiz: Path, origem: str, ignorar: tuple[str, ...] = ()) -> list[np.ndarray]:
     pasta = raiz / "amostras" / ap.NEGATIVAS
     clipes: list[np.ndarray] = []
     for arquivo in sorted(pasta.glob(f"*_{origem}.wav")):
+        if any(arquivo.name.startswith(prefixo) for prefixo in ignorar):
+            continue
         try:
             clipes.extend(_clipes_de_fala(vd.pcm_para_float(ap.ler_wav(arquivo))))
         except Exception as erro:  # noqa: BLE001 - arquivo ruim: pula
@@ -68,10 +70,10 @@ def calibrar_e_salvar(
     """
     if len(dono) < 2:
         raise SystemExit("Fala de menos para cadastrar (preciso de pelo menos 2 trechos).")
-    embs_dono = [embutir(c) for c in dono]
+    embs_dono = [vd.impressao_de(embutir, c) for c in dono]
     provisoria = vd._unitario(np.mean(embs_dono[0::2], axis=0))
     notas_dono = [float(e @ provisoria) for e in embs_dono[1::2]]
-    notas_outros = [float(embutir(c) @ provisoria) for c in outros]
+    notas_outros = [float(vd.impressao_de(embutir, c) @ provisoria) for c in outros]
     limiar, motivo = vd.escolher_limiar(notas_dono, notas_outros)
     impressao = vd._unitario(np.mean(embs_dono, axis=0).astype(np.float32))
     vd.salvar(
@@ -108,9 +110,9 @@ def _resumo(limiar: float, motivo: str, dono: int, outros: int) -> None:
     print("Reinicie o Jarvis para valer. Para desligar: JARVIS_VOZ_DONO=0.")
 
 
-def _das_gravacoes(pasta: Path, raiz: Path) -> int:
+def _das_gravacoes(pasta: Path, raiz: Path, ignorar: tuple[str, ...] = ()) -> int:
     dono = _ler_pasta(raiz, "gravacao_fala")
-    outros = _ler_pasta(raiz, "gravacao_tv")
+    outros = _ler_pasta(raiz, "gravacao_tv", ignorar)
     print(f"Achei {len(dono)} trechos da sua fala e {len(outros)} de TV em {raiz}.")
     if len(dono) < 6:
         print("Pouca fala gravada. Use: python -m jarvis.cadastrar_voz gravar")
@@ -190,7 +192,14 @@ def main(argv: list[str] | None = None) -> int:
         description="Cadastra a voz do senhor: a palavra de ativação só acorda com ela.",
     )
     sub = parser.add_subparsers(dest="comando", required=True)
-    sub.add_parser("das-gravacoes", help="usa a fala e a TV já gravadas no treino da palavra")
+    das = sub.add_parser("das-gravacoes", help="usa a fala e a TV já gravadas no treino da palavra")
+    das.add_argument(
+        "--ignorar-tv",
+        action="append",
+        default=[],
+        metavar="INICIO",
+        help="pula gravações de TV cujo nome começa assim (ex.: 20261220-1802, era a sua voz)",
+    )
     sub.add_parser("gravar", help="grava 3 frases lidas pelo senhor")
     sub.add_parser("testar", help="grava 5 s e mostra a nota de cada trecho")
     sub.add_parser("status", help="mostra o cadastro atual")
@@ -210,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
         return _testar(pasta)
     if args.comando == "gravar":
         return _gravar(pasta, raiz)
-    return _das_gravacoes(pasta, raiz)
+    return _das_gravacoes(pasta, raiz, tuple(args.ignorar_tv))
 
 
 if __name__ == "__main__":  # pragma: no cover

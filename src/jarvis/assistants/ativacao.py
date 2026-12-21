@@ -74,10 +74,18 @@ AQUECER_QUADROS = 18
 SEGUIDAS_PESSOAL = 2
 MODOS = ("pessoal", "verificar")
 MODO_PADRAO = "pessoal"
-# Voz do dono: audio julgado = o fim do que veio antes do disparo (a propria chamada) + o que
-# vem logo depois (o comeco do pedido). Enquanto isso, nada vai ao Google.
+# Voz do dono: audio julgado = o fim do que veio antes do disparo (a propria chamada) + o
+# comeco do pedido. Enquanto isso, nada vai ao Google. Quem chama costuma esperar o bip antes de
+# falar: com tempo fixo (1,5 s), o trecho ficava quase so com "Jarvis" e a voz do dono caia de
+# 0,7-0,9 para 0,3-0,5 (21/12). Agora ele espera ``VOZ_FALA_S`` de fala depois da palavra
+# (minimo ``VOZ_MIN_S``, maximo ``VOZ_MAX_S``; sem fala bastante, o verificador nao julga).
 VOZ_ANTES_S = 1.0
-VOZ_DEPOIS_S = 1.5
+VOZ_MIN_S = 1.0
+VOZ_FALA_S = 1.2
+VOZ_MAX_S = 4.0
+# Pedaco com voz: RMS acima de 15% do mais alto do trecho (a chamada) e acima do piso.
+VOZ_FRACAO_PICO = 0.15
+VOZ_PISO_RMS = 0.004
 
 
 BIP_HZ = 880.0
@@ -122,6 +130,15 @@ def tocar_bip() -> None:
             logger.debug("falha ao tocar o bip de ativação", exc_info=True)
 
     threading.Thread(target=tocar, name="bip-ativacao", daemon=True).start()
+
+
+def _rms(pcm: bytes) -> float:
+    """RMS de 0 a 1 de um pedaco PCM16 (sem numpy: o portao roda sem o extra)."""
+    n = len(pcm) // 2
+    if n == 0:
+        return 0.0
+    amostras = struct.unpack(f"<{n}h", pcm[: n * 2])
+    return math.sqrt(sum(a * a for a in amostras) / n) / 32768.0
 
 
 class Detector(Protocol):
@@ -410,8 +427,12 @@ class PortaoAtivacao:
     ) -> None:
         passo = max(segundos_por_pedaco, 1e-3)
         self._verificador = verificador
+        self._passo = passo
         self._voz_antes = max(1, round(VOZ_ANTES_S / passo))
-        self._voz_depois = max(1, round(VOZ_DEPOIS_S / passo))
+        self._voz_min = max(1, round(VOZ_MIN_S / passo))
+        self._voz_max = max(self._voz_min, round(VOZ_MAX_S / passo))
+        self._pico_voz = 0.0  # maior RMS do trecho julgado (a chamada, em geral)
+        self._niveis_depois: list[float] = []  # RMS de cada pedaco depois da palavra
         self._verificando = False
         self._voz: list[bytes] = []  # o que o verificador vai julgar (bruto)
         self._segurado: list[bytes] = []  # o que vai ao Google se for o dono
@@ -448,6 +469,7 @@ class PortaoAtivacao:
     def _parar_verificacao(self) -> None:
         self._verificando = False
         self._voz, self._segurado, self._depois = [], [], 0
+        self._pico_voz, self._niveis_depois = 0.0, []
 
     def atividade(self) -> None:
         """Algo aconteceu na conversa (o senhor falou, o modelo respondeu): adia o fechamento."""
@@ -552,14 +574,26 @@ class PortaoAtivacao:
         self._voz = guardado[-self._voz_antes :]
         self._segurado = guardado
         self._depois = 0
+        self._niveis_depois = []
+        self._pico_voz = max((_rms(p) for p in self._voz), default=0.0)
         return [], "verificando"
+
+    def _fala_depois_s(self) -> float:
+        """Segundos com voz depois da palavra (pedacos acima de 15% do pico e do piso)."""
+        corte = max(self._pico_voz * VOZ_FRACAO_PICO, VOZ_PISO_RMS)
+        return sum(n >= corte for n in self._niveis_depois) * self._passo
 
     def _verificar(self, bruto: bytes, a_enviar: list[bytes]) -> tuple[list[bytes], str]:
         """Segura o audio ate ter o comeco do pedido; entao julga a voz e abre ou dorme."""
         self._voz.append(bruto)
         self._segurado.extend(a_enviar)
         self._depois += 1
-        if self._depois < self._voz_depois:
+        nivel = _rms(bruto)
+        self._niveis_depois.append(nivel)
+        self._pico_voz = max(self._pico_voz, nivel)
+        if self._depois < self._voz_min:
+            return [], ""
+        if self._depois < self._voz_max and self._fala_depois_s() < VOZ_FALA_S:
             return [], ""
         assert self._verificador is not None
         try:
