@@ -350,3 +350,16 @@ def test_configuracao_da_voz(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         vazio, exigir_chave=False, env_usuario=vazio, preferencias_arquivo=tmp_path / "p.json"
     )
     assert settings.voz_dono is False and settings.limiar_voz == pytest.approx(0.42)
+
+
+def test_jarvis_abre_sem_numpy() -> None:
+    """Instalacao basica (sem o extra [ativacao]) nao tem numpy: o Jarvis precisa abrir."""
+    import subprocess
+    import sys
+
+    codigo = (
+        "import sys; sys.modules['numpy'] = None\n"
+        "import jarvis.assistants, jarvis.assistants.live_assistant\n"
+    )
+    resultado = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True)
+    assert resultado.returncode == 0, resultado.stderr

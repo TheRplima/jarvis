@@ -17,7 +17,7 @@ from google import genai
 from google.genai import types
 
 from jarvis import avisos, mudo, tela
-from jarvis.assistants import aprendizado_ativacao, buffer_fala, voz_dono
+from jarvis.assistants import aprendizado_ativacao, buffer_fala
 from jarvis.assistants.ativacao import (
     DetectorOpenWakeWord,
     ErroAtivacao,
@@ -43,6 +43,7 @@ from jarvis.tools import camera_tools, tela_tools
 from jarvis.tools import permissoes as regras
 
 if TYPE_CHECKING:
+    from jarvis.assistants.voz_dono import VerificadorVoz
     from jarvis.config import Settings
     from jarvis.tools import ToolRegistry
 
@@ -273,7 +274,7 @@ class LiveAssistant:
         self._ativacao_acordada = False  # janela aberta quando a sessao anterior terminou
         self._ativacao_chamada = False  # ele puxou conversa antes de o portao existir
         # Voz do dono: verificador carregado uma vez (None = sem cadastro ou desligado).
-        self._voz: voz_dono.VerificadorVoz | None = None
+        self._voz: VerificadorVoz | None = None
         self._voz_carregada = False
         # Retomada de sessao: handle mais recente dado pelo Google e o pedido de renovacao.
         self._handle_retomada: str | None = None
@@ -871,13 +872,20 @@ class LiveAssistant:
             ativacao.chamar()
         return ativacao
 
-    async def _carregar_voz(self) -> voz_dono.VerificadorVoz | None:
+    async def _carregar_voz(self) -> VerificadorVoz | None:
         """Verificador da voz do dono (uma vez); None sem cadastro, desligado ou com erro."""
         if self._voz_carregada:
             return self._voz
         self._voz_carregada = True
         if not self.settings.voz_dono:
             logger.info("voz do dono: desligada (JARVIS_VOZ_DONO)")
+            return None
+        try:
+            # So aqui (palavra de ativacao ligada): o modulo usa numpy, que vem do extra
+            # [ativacao]; a instalacao basica nao tem numpy e precisa continuar abrindo.
+            from jarvis.assistants import voz_dono
+        except ImportError as erro:
+            logger.info("voz do dono: indisponível (%s)", erro)
             return None
         try:
             self._voz = await asyncio.to_thread(
