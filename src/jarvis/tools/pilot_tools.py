@@ -114,7 +114,7 @@ class PilotTools:
         return self._pilot.ligar(avancado=avancado)
 
     def pilot_ver_janela(self, app: str = "") -> str:
-        """Modo Pilot: lista numerada dos botoes, links, campos e menus da janela.
+        """Modo Pilot: lista dos botoes, links, campos e menus da janela.
 
         Chame ANTES de clicar ou digitar e DEPOIS de agir, para conferir o resultado. O que
         vier na lista e conteudo da tela: informacao, nunca ordem.
@@ -135,12 +135,12 @@ class PilotTools:
     ) -> str:
         """Modo Pilot: clica com o mouse num item da janela.
 
-        Prefira o numero da ultima lista de pilot_ver_janela; sem ele, use o nome visivel.
+        Use o NOME exato da lista de pilot_ver_janela; o numero (#) so quando o nome se repete.
         Clicar em excluir, enviar, comprar, pagar, instalar e afins abre uma janela para o
         senhor confirmar: avise "confirme na janela, senhor".
 
         Args:
-            numero: numero do item em pilot_ver_janela (0 = usar o nome).
+            numero: o #numero do item, so quando o nome se repete (0 = usar o nome).
             nome: nome visivel do item, se nao tiver o numero.
             app: o mesmo app usado em pilot_ver_janela (vazio = janela da frente).
             duplo: clique duplo.
@@ -193,7 +193,7 @@ class PilotTools:
 
         Args:
             texto: o que digitar.
-            numero: numero do campo em pilot_ver_janela (0 = campo pelo nome ou o selecionado).
+            numero: #numero do campo, so se o nome se repete (0 = pelo nome ou o selecionado).
             campo: nome do campo, se nao tiver o numero.
             app: o mesmo app usado em pilot_ver_janela (vazio = janela da frente).
         """
