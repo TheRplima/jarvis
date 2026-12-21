@@ -33,6 +33,7 @@ from jarvis.tools.media_tools import MediaTools
 from jarvis.tools.memoria_tools import MemoriaTools
 from jarvis.tools.nexus_tools import NexusTools
 from jarvis.tools.office_tools import OfficeTools
+from jarvis.tools.pilot_tools import PilotTools
 from jarvis.tools.security import PathGuard
 from jarvis.tools.spotify_tools import SpotifyTools
 from jarvis.tools.system_tools import SystemTools
@@ -44,7 +45,7 @@ logger = logging.getLogger(__name__)
 __all__ = ["ToolRegistry", "confirm_timeout_for"]
 
 # Acoes que esperam o senhor clicar numa janela ganham mais tempo.
-SLOW_TOOLS = frozenset({"delete_to_trash"})
+SLOW_TOOLS = frozenset({"delete_to_trash", "pilot_clicar", "pilot_digitar", "pilot_teclas"})
 
 # A janela de confirmacao fecha sozinha esta folga ANTES de o Jarvis desistir de esperar.
 # Assim um clique atrasado em "Sim" nunca apaga nada depois que a IA ja ouviu "falhou".
@@ -158,6 +159,14 @@ class ToolRegistry:
         files = FileTools(
             self._guard, confirm=confirm, confirm_timeout_s=confirm_timeout_for(settings)
         )
+        self._pilot = PilotTools(
+            confirm=confirm,
+            confirm_timeout_s=confirm_timeout_for(settings),
+            fontes_lidas=self._guarda_externo.fontes,
+            avancado_liberado=lambda: permissoes.pilot_avancado(
+                _ler_permissoes(self._permissoes_atuais)
+            ),
+        )
         providers: tuple[Any, ...] = (
             SystemTools(),
             self._apps,
@@ -171,6 +180,7 @@ class ToolRegistry:
             CameraTools(),
             NexusTools(),
             CasaTools(),
+            self._pilot,
             AgendaTools(self._conferir_agendamento),
             DesfazerTools(self._conferir_desfazer),
             MemoriaTools(self._memoria),
@@ -244,6 +254,7 @@ class ToolRegistry:
     def nova_fala_do_senhor(self) -> None:
         """O senhor falou ou digitou de novo: libera as acoes de rede (veja conteudo_externo)."""
         self._guarda_externo.nova_fala()
+        self._pilot.nova_fala()  # Modo Pilot: contador de acoes e o mouse recomecam
 
     def marcar_conteudo_externo(self, nome: str, resultado: str = "") -> None:
         """Conteudo de fora entrou na conversa sem passar por uma ferramenta (botao do olho)."""

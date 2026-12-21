@@ -360,6 +360,8 @@ def test_primeira_vez_completa_e_segunda_abertura(
         "nexus": False,
         "casa": False,
         "memoria": False,
+        "pilot": False,
+        "pilot_avancado": False,
     }
     _sem_erros(m)
     m.fechar()

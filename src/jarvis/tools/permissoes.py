@@ -4,7 +4,8 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
 
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
      "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
-     "dia_a_dia": bool, "tela": bool, "camera": bool, "nexus": bool, "casa": bool, "memoria": bool}
+     "dia_a_dia": bool, "tela": bool, "camera": bool, "nexus": bool, "casa": bool, "memoria": bool,
+     "pilot": bool, "pilot_avancado": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
@@ -38,6 +39,8 @@ CHAVE_CAMERA = "camera"
 CHAVE_NEXUS = "nexus"
 CHAVE_CASA = "casa"
 CHAVE_MEMORIA = "memoria"
+CHAVE_PILOT = "pilot"
+CHAVE_PILOT_AVANCADO = "pilot_avancado"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
@@ -52,6 +55,8 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_NEXUS,
     CHAVE_CASA,
     CHAVE_MEMORIA,
+    CHAVE_PILOT,
+    CHAVE_PILOT_AVANCADO,
 )
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
@@ -68,6 +73,8 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_NEXUS: False,
         CHAVE_CASA: False,
         CHAVE_MEMORIA: False,
+        CHAVE_PILOT: False,
+        CHAVE_PILOT_AVANCADO: False,
     }
 )
 
@@ -139,6 +146,12 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "memoria_lembrar": (CHAVE_MEMORIA, True),
         "memoria_consultar": (CHAVE_MEMORIA, True),
         "memoria_esquecer": (CHAVE_MEMORIA, True),
+        # Modo Pilot: clica e digita no PC (liga por voz; travas em jarvis/pilot.py)
+        "modo_pilot": (CHAVE_PILOT, True),
+        "pilot_ver_janela": (CHAVE_PILOT, True),
+        "pilot_clicar": (CHAVE_PILOT, True),
+        "pilot_digitar": (CHAVE_PILOT, True),
+        "pilot_teclas": (CHAVE_PILOT, True),
     }
 )
 
@@ -187,6 +200,11 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "memoria_lembrar": "guardar fatos na memória",
         "memoria_consultar": "consultar a memória",
         "memoria_esquecer": "esquecer fatos da memória",
+        "modo_pilot": "ligar o Modo Pilot",
+        "pilot_ver_janela": "ver as janelas no Modo Pilot",
+        "pilot_clicar": "clicar no Modo Pilot",
+        "pilot_digitar": "digitar no Modo Pilot",
+        "pilot_teclas": "apertar teclas no Modo Pilot",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -259,6 +277,18 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "Memória de longo prazo",
             "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas "
             "conversas. Esses fatos vão para a IA do Google.",
+        ),
+        CHAVE_PILOT: (
+            "Modo Pilot",
+            "Deixa o Jarvis clicar, digitar e apertar teclas no PC quando você liga o modo por "
+            "voz. Esc duas vezes ou mexer o mouse para. Excluir, enviar e comprar pedem o seu "
+            "Sim. O que aparece nas janelas vai para a IA do Google.",
+        ),
+        CHAVE_PILOT_AVANCADO: (
+            "Modo Pilot avançado",
+            "Com o Modo Pilot ligado, também deixa usar o Win+R, o PowerShell, o Prompt de "
+            'Comando e o Terminal, quando você diz "modo pilot avançado". Cada comando pede o '
+            "seu Sim numa janela antes de rodar. Use só se souber o que os comandos fazem.",
         ),
     }
 )
@@ -340,6 +370,12 @@ def permitido(ferramenta: str, permissoes: object) -> bool:
 def mensagem_bloqueio(ferramenta: str) -> str:
     """Frase devolvida a IA quando a ferramenta esta desligada."""
     return MSG_BLOQUEIO.format(nome=nome_amigavel(ferramenta))
+
+
+def pilot_avancado(permissoes: object) -> bool:
+    """True se o modificador "Modo Pilot avancado" esta ligado (junto com o Modo Pilot)."""
+    p = normalizar(permissoes)
+    return bool(p[CHAVE_PILOT] and p[CHAVE_PILOT_AVANCADO])
 
 
 def outros_drives(permissoes: object) -> bool:

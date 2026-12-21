@@ -32,6 +32,8 @@ DESLIGADO = {
     "nexus": False,
     "casa": False,
     "memoria": False,
+    "pilot": False,
+    "pilot_avancado": False,
 }
 TUDO = {
     "arquivos": "ler_gravar_excluir",
@@ -45,6 +47,8 @@ TUDO = {
     "nexus": True,
     "casa": True,
     "memoria": True,
+    "pilot": True,
+    "pilot_avancado": True,
 }
 
 SEMPRE_LIBERADAS = ("current_time", "desfazer", "avaliar_ativacao")
@@ -90,6 +94,11 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "memoria_lembrar": ("memoria", True),
     "memoria_consultar": ("memoria", True),
     "memoria_esquecer": ("memoria", True),
+    "modo_pilot": ("pilot", True),
+    "pilot_ver_janela": ("pilot", True),
+    "pilot_clicar": ("pilot", True),
+    "pilot_digitar": ("pilot", True),
+    "pilot_teclas": ("pilot", True),
     "avaliar_ativacao": None,
     "agendar_acao": ("dia_a_dia", True),
     "listar_agendamentos": ("dia_a_dia", True),
@@ -596,6 +605,8 @@ def test_permissoes_estado(prefs: Path) -> None:
         "nexus",
         "casa",
         "memoria",
+        "pilot",
+        "pilot_avancado",
     ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]

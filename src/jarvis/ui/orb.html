@@ -370,6 +370,12 @@
     color: var(--destaque); font-size: 12px; letter-spacing: 0.06em;
   }
   #aviso-tela[hidden] { display: none; }
+  #aviso-pilot {
+    display: flex; align-items: center; gap: 8px; padding: 5px 12px; white-space: nowrap;
+    border: 1px solid var(--destaque); border-radius: 999px; background: var(--vidro-forte);
+    color: var(--destaque); font-size: 12px; letter-spacing: 0.06em;
+  }
+  #aviso-pilot[hidden] { display: none; }
   #aviso-tela svg { width: 14px; height: 14px; flex: none; }
   /* durante o assistente da primeira vez: so a marca no topo e nada de HUD */
   body.configurando #topo > :not(#marca) { display: none; }
@@ -685,6 +691,7 @@
     </svg>
     <span id="aviso-tela-texto">olhando a tela…</span>
   </span>
+  <span id="aviso-pilot" role="status" aria-live="assertive" title="O Jarvis pode clicar e digitar no PC. Aperte Esc duas vezes para parar." hidden>modo pilot · Esc 2x para parar</span>
   <button id="btn-tela" type="button" aria-label="Olhar a minha tela (só quando você clica)" title="Olhar a minha tela">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
       <path d="M1.2 8S3.7 3.2 8 3.2 14.8 8 14.8 8 12.3 12.8 8 12.8 1.2 8 1.2 8Z"></path>
@@ -2342,8 +2349,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria", "pilot", "pilot_avancado"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false, pilot: false, pilot_avancado: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2370,6 +2377,8 @@
       { id: "nexus", rotulo: "Consultar o Nexus", descricao: "Lê o resumo de treino, alimentação e sono do Nexus (só leitura). As respostas vão para a IA do Google." },
       { id: "casa", rotulo: "Controlar a casa", descricao: "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. Fechadura, alarme e portão nunca." },
       { id: "memoria", rotulo: "Memória de longo prazo", descricao: "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas conversas. Esses fatos vão para a IA do Google." },
+      { id: "pilot", rotulo: "Modo Pilot", descricao: "Deixa o Jarvis clicar, digitar e apertar teclas no PC quando você liga o modo por voz. Esc duas vezes ou mexer o mouse para. Excluir, enviar e comprar pedem o seu Sim. O que aparece nas janelas vai para a IA do Google." },
+      { id: "pilot_avancado", rotulo: "Modo Pilot avançado", descricao: "Com o Modo Pilot ligado, também deixa usar o Win+R, o PowerShell, o Prompt de Comando e o Terminal, quando você diz \"modo pilot avançado\". Cada comando pede o seu Sim numa janela antes de rodar. Use só se souber o que os comandos fazem." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",
@@ -3693,6 +3702,12 @@
     // Aviso "olhando a tela…" (o Python manda true ao comecar a captura e false ao terminar).
     olhandoTela(ativo, texto) {
       mostrarOlhandoTela(ativo === true, texto);
+    },
+    // Modo Pilot ligado (true) ou desligado (false): selo no topo enquanto estiver ligado.
+    pilot(ligado, avancado) {
+      const selo = $("aviso-pilot");
+      selo.textContent = avancado === true ? "modo pilot avançado · Esc 2x para parar" : "modo pilot · Esc 2x para parar";
+      selo.hidden = ligado !== true;
     },
     // A chave do Google parou de funcionar: faixa no topo com "Atualizar chave".
     avisoChave(mensagem) {

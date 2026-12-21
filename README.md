@@ -819,6 +819,11 @@ dos autores do [WeSpeaker](https://github.com/wenet-e2e/wespeaker), licença
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), baixado na primeira vez e usado sem
 modificação.
 
+O Modo Pilot (clicar e digitar no PC) foi adaptado do [OpenUltron](https://github.com/codeWithNitish01/OpenUltron)
+(Apache 2.0, `src/ultron/server/desktop_control.py` e `pilot_mode.py`, que credita a ideia ao
+[Freefall](https://github.com/walidboulanouar/freefall), MIT) e usa o pacote
+[uiautomation](https://github.com/yinkaisheng/Python-UIAutomation-for-Windows) (Apache 2.0).
+
 "Jarvis" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
 A voz padrão é uma voz pronta do Google (não clonada de ator) e o visual é original.
 

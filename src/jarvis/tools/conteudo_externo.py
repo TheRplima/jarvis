@@ -40,6 +40,7 @@ FONTES_EXTERNAS: frozenset[str] = frozenset(
         "look_at_screen",
         "look_through_camera",
         "nexus_consultar",
+        "pilot_ver_janela",
     }
 )
 # Ferramentas que mandam algo para a internet (o endereco ou a pesquisa podem levar dados).
@@ -70,6 +71,12 @@ MSG_MEMORIA_CONTAMINADO = (
     "e só guardo ou esqueço fatos quando o senhor pedir de novo com a própria voz."
 )
 
+# Ligar o Modo Pilot (clicar e digitar no PC): so com ordem nova do senhor.
+MSG_PILOT_CONTAMINADO = (
+    "Por segurança, não liguei o Modo Pilot: acabei de ler conteúdo de fora (site, arquivo ou "
+    "tela) e só ligo quando o senhor pedir de novo com a própria voz."
+)
+
 _LINK = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
 MAX_LINKS = 200
 CARENCIA_S = 1.5
@@ -91,6 +98,7 @@ class GuardaConteudoExterno:
         self._contaminado = False
         self._desde = 0.0
         self._links: set[str] = set()
+        self._fontes: set[str] = set()
 
     @property
     def contaminado(self) -> bool:
@@ -107,9 +115,21 @@ class GuardaConteudoExterno:
                 logger.info("conversa limpa: o senhor falou de novo")
             self._contaminado = False
             self._links.clear()
+            self._fontes.clear()
+
+    def fontes(self) -> set[str]:
+        """Ferramentas de conteudo de fora usadas desde a ultima fala do senhor."""
+        with self._trava:
+            return set(self._fontes)
 
     def bloqueio(self, nome: str, kwargs: Mapping[str, Any]) -> str | None:
         """Frase de recusa se a ferramenta nao pode rodar agora; None se pode."""
+        if nome == "modo_pilot" and _verdadeiro(kwargs.get("ligar")):
+            with self._trava:
+                if not self._contaminado:
+                    return None
+            logger.warning("modo pilot recusado depois de conteudo externo")
+            return MSG_PILOT_CONTAMINADO
         if nome in ACOES_PERSISTENTES:
             with self._trava:
                 if not self._contaminado:
@@ -145,8 +165,15 @@ class GuardaConteudoExterno:
         with self._trava:
             self._contaminado = True
             self._desde = self._relogio()
+            self._fontes.add(nome)
             if nome in FONTES_DE_LINKS:
                 for link in _LINK.findall(str(resultado)):
                     if len(self._links) >= MAX_LINKS:
                         break
                     self._links.add(_normalizar_url(link))
+
+
+def _verdadeiro(valor: Any) -> bool:
+    if isinstance(valor, str):
+        return valor.strip().lower() in ("true", "sim", "1", "ligar", "yes")
+    return bool(valor)
