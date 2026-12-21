@@ -27,7 +27,6 @@ from jarvis.assistants import voz_dono as vd
 from jarvis.config import Settings
 
 TAXA = vd.TAXA
-DEPOIS = round(at.VOZ_DEPOIS_S / PASSO)  # pedacos segurados depois da palavra
 
 
 def _voz(freq: float, segundos: float = 2.5, ruido: float = 0.0, semente: int = 0) -> np.ndarray:
@@ -183,87 +182,143 @@ def test_status_e_esquecer(tmp_path: Path, capsys: Any) -> None:
 
 
 # ------------------------------------------------------------------ portao
+AMOSTRAS = 512  # PASSO = 32 ms
+
+
+def _pcm(nivel: float, marca: int = 0) -> bytes:
+    """Pedaco PCM16 de 32 ms com RMS ~``nivel`` (0 = silencio); ``marca`` distingue pedacos."""
+    valor = int(nivel * 32767)
+    amostras = np.full(AMOSTRAS, valor, dtype=np.int16)
+    amostras[1::2] = -valor
+    amostras[0] = marca
+    return amostras.tobytes()
+
+
+FALA = _pcm(0.3)
+SILENCIO = _pcm(0.0)
+GATILHO = _pcm(0.3, marca=7)
+ATE_FALA = round(at.VOZ_FALA_S / PASSO)  # pedacos de fala corrida ate julgar
+ATE_MAX = round(at.VOZ_MAX_S / PASSO)
+
+
+class DetectorPcm(DetectorComTrecho):
+    def __init__(self) -> None:
+        super().__init__(gatilho=GATILHO)
+
+
 def _portao_voz(veredito: list[bool | None], julgados: list[bytes]):
-    detector = DetectorComTrecho(gatilho=b"HJ")
-    relogio = Relogio()
+    detector = DetectorPcm()
 
     def verificar(pcm: bytes) -> bool | None:
         julgados.append(pcm)
         return veredito[0]
 
     portao = at.PortaoAtivacao(
-        detector, PASSO, janela_s=10.0, relogio=relogio, verificador=verificar
+        detector, PASSO, janela_s=10.0, relogio=Relogio(), verificador=verificar
     )
     return portao, detector
+
+
+def _ate_evento(portao: at.PortaoAtivacao, pedaco: bytes, limite: int = 400):
+    """Manda ``pedaco`` ate sair um evento; devolve (quantos, enviar, evento)."""
+    for n in range(1, limite):
+        enviar, evento = portao.processar(pedaco, [pedaco])
+        if evento:
+            return n, enviar, evento
+        assert enviar == []
+    raise AssertionError("nenhum evento")
 
 
 def test_portao_segura_ate_conferir_a_voz_do_dono() -> None:
     julgados: list[bytes] = []
     portao, _ = _portao_voz([True], julgados)
-    portao.processar(b"p1", [b"p1"])
-    assert portao.processar(b"HJ", [b"HJ"]) == ([], "verificando")
+    portao.processar(SILENCIO, [SILENCIO])
+    assert portao.processar(GATILHO, [GATILHO]) == ([], "verificando")
     assert portao.verificando and not portao.acordado
-    assert portao.trecho_disparo == b"p1HJ"  # audio do disparo guardado para o aprendizado
-    for i in range(DEPOIS - 1):
-        assert portao.processar(b"d%d" % i, [b"e%d" % i]) == ([], "")
-    enviar, evento = portao.processar(b"zz", [b"ZZ"])
+    assert portao.trecho_disparo == SILENCIO + GATILHO  # audio do disparo, para o aprendizado
+    n, enviar, evento = _ate_evento(portao, FALA)
     assert evento == "acordou" and portao.acordado and not portao.verificando
-    # vai tudo ao Google: o guardado (bruto) + o que iria durante a espera
-    assert enviar[:2] == [b"p1", b"HJ"] and enviar[-1] == b"ZZ" and len(enviar) == 2 + DEPOIS
-    # julgou a chamada + o comeco do pedido (bruto)
-    assert julgados[0].startswith(b"p1HJ") and julgados[0].endswith(b"zz")
+    assert n == max(ATE_FALA, round(at.VOZ_MIN_S / PASSO))  # fala corrida: julga logo
+    # vai tudo ao Google: o guardado + o que iria durante a espera
+    assert enviar[:2] == [SILENCIO, GATILHO] and len(enviar) == 2 + n
+    assert julgados[0].startswith(SILENCIO + GATILHO)
+
+
+def test_portao_espera_o_pedido_depois_da_pausa_do_bip() -> None:
+    """Quem chama espera o bip: a pausa nao conta, ele espera a fala do pedido."""
+    julgados: list[bytes] = []
+    portao, _ = _portao_voz([True], julgados)
+    portao.processar(GATILHO, [GATILHO])
+    pausa = round(0.8 / PASSO)
+    for _ in range(pausa):
+        assert portao.processar(SILENCIO, [SILENCIO]) == ([], "")
+    n, _, evento = _ate_evento(portao, FALA)
+    assert evento == "acordou"
+    assert n == ATE_FALA  # depois da pausa, ainda junta 1,2 s de fala
+    assert julgados[0].count(FALA) == ATE_FALA
+
+
+def test_portao_so_a_palavra_julga_no_maximo() -> None:
+    julgados: list[bytes] = []
+    portao, _ = _portao_voz([None], julgados)
+    portao.processar(GATILHO, [GATILHO])
+    n, _, evento = _ate_evento(portao, SILENCIO)
+    assert evento == "acordou" and n == ATE_MAX  # nao deu para julgar: deixa passar
+
+
+def test_portao_ruido_baixo_nao_conta_como_fala() -> None:
+    portao, _ = _portao_voz([None], [])
+    portao.processar(GATILHO, [GATILHO])
+    n, _, _ = _ate_evento(portao, _pcm(0.002))  # abaixo do piso
+    assert n == ATE_MAX
 
 
 def test_portao_recusa_outra_voz_e_volta_a_dormir() -> None:
     portao, detector = _portao_voz([False], [])
-    portao.processar(b"HJ", [b"HJ"])
-    resultados = [portao.processar(b"tv", [b"tv"]) for _ in range(DEPOIS)]
-    assert resultados[-1] == ([], "recusou")
-    assert all(r[0] == [] for r in resultados)
+    portao.processar(GATILHO, [GATILHO])
+    _, enviar, evento = _ate_evento(portao, FALA)
+    assert (enviar, evento) == ([], "recusou")
     assert not portao.acordado and not portao.verificando
-    assert portao.processar(b"tv", [b"tv"]) == ([], "")  # dormindo de novo
+    assert portao.processar(FALA, [FALA]) == ([], "")  # dormindo de novo
     assert detector.reinicios >= 2
-
-
-def test_portao_nao_julgou_deixa_passar() -> None:
-    portao, _ = _portao_voz([None], [])
-    portao.processar(b"HJ", [b"HJ"])
-    for _ in range(DEPOIS - 1):
-        portao.processar(b"..", [b".."])
-    assert portao.processar(b"..", [b".."])[1] == "acordou"
 
 
 def test_portao_verificador_com_erro_deixa_passar() -> None:
     def quebra(pcm: bytes) -> bool | None:
         raise RuntimeError("x")
 
-    portao = at.PortaoAtivacao(DetectorFalso(b"HJ"), PASSO, verificador=quebra)
-    portao.processar(b"HJ", [b"HJ"])
-    eventos = [portao.processar(b"..", [b".."])[1] for _ in range(DEPOIS)]
-    assert eventos[-1] == "acordou"
+    portao = at.PortaoAtivacao(DetectorPcm(), PASSO, verificador=quebra)
+    portao.processar(GATILHO, [GATILHO])
+    assert _ate_evento(portao, FALA)[2] == "acordou"
 
 
 def test_portao_chamado_durante_verificacao_manda_o_segurado() -> None:
     portao, _ = _portao_voz([False], [])
-    portao.processar(b"HJ", [b"HJ"])
-    portao.processar(b"a", [b"a"])
+    portao.processar(GATILHO, [GATILHO])
+    portao.processar(FALA, [b"a"])
     portao.chamar()
-    enviar, evento = portao.processar(b"b", [b"b"])
-    assert evento == "chamado" and enviar == [b"HJ", b"a", b"b"] and portao.acordado
+    enviar, evento = portao.processar(FALA, [b"b"])
+    assert evento == "chamado" and enviar == [GATILHO, b"a", b"b"] and portao.acordado
 
 
 def test_portao_dormir_cancela_verificacao() -> None:
     portao, _ = _portao_voz([True], [])
-    portao.processar(b"HJ", [b"HJ"])
+    portao.processar(GATILHO, [GATILHO])
     portao.dormir()
     assert not portao.verificando
-    assert portao.processar(b"a", [b"a"]) == ([], "")
+    assert portao.processar(FALA, [FALA]) == ([], "")
 
 
 def test_portao_sem_verificador_acorda_na_hora() -> None:
     portao = at.PortaoAtivacao(DetectorFalso(b"HJ"), PASSO)
     assert portao.processar(b"HJ", [b"HJ"]) == ([b"HJ"], "acordou")
     assert not portao.confere_voz and portao.trecho_disparo is None
+
+
+def test_rms_do_portao() -> None:
+    assert at._rms(SILENCIO) == 0.0
+    assert at._rms(FALA) == pytest.approx(0.3, abs=0.01)
+    assert at._rms(b"") == 0.0
 
 
 # ------------------------------------------------------------------ LiveAssistant
@@ -279,7 +334,7 @@ class VozFalsa:
 
 def _com_voz(tmp_path: Path, voz: VozFalsa) -> live.LiveAssistant:
     jarvis = _assistente(tmp_path)
-    jarvis._detector = DetectorFalso(gatilho=b"HJHJ")
+    jarvis._detector = DetectorFalso(gatilho=GATILHO)
     jarvis._voz = voz  # type: ignore[assignment]
     jarvis._voz_carregada = True
     return jarvis
@@ -291,7 +346,7 @@ def test_listen_tv_nao_acorda(
     bips: list[int] = []
     monkeypatch.setattr(live, "tocar_bip", lambda: bips.append(1))
     jarvis = _com_voz(tmp_path, VozFalsa(False))
-    jarvis.audio = AudioFalso([b"HJHJ"] + [b"tvtv"] * (DEPOIS + 2))  # type: ignore[assignment]
+    jarvis.audio = AudioFalso([GATILHO] + [FALA] * (ATE_FALA + 2))  # type: ignore[assignment]
     sessao = SessaoFalsa()
     with caplog.at_level("INFO"), pytest.raises(ConnectionError):
         asyncio.run(jarvis._listen(sessao))
@@ -305,7 +360,7 @@ def test_listen_dono_acorda_e_manda_tudo(tmp_path: Path, monkeypatch: pytest.Mon
     bips: list[int] = []
     monkeypatch.setattr(live, "tocar_bip", lambda: bips.append(1))
     jarvis = _com_voz(tmp_path, VozFalsa(True, 0.5))
-    blocos = [b"aaaa", b"HJHJ"] + [b"pede"] * DEPOIS + [b"mais"]
+    blocos = [SILENCIO, GATILHO] + [FALA] * ATE_FALA + [_pcm(0.3, marca=5)]
     jarvis.audio = AudioFalso(blocos)  # type: ignore[assignment]
     sessao = SessaoFalsa()
     with pytest.raises(ConnectionError):
@@ -363,3 +418,43 @@ def test_jarvis_abre_sem_numpy() -> None:
     )
     resultado = subprocess.run([sys.executable, "-c", codigo], capture_output=True, text=True)
     assert resultado.returncode == 0, resultado.stderr
+
+
+def test_so_fala_tira_o_silencio() -> None:
+    voz = _voz(150, 1.0)
+    com_pausa = np.concatenate([voz[:8000], np.zeros(TAXA, np.float32), voz[8000:]])
+    assert len(vd.so_fala(com_pausa)) < len(voz) + 0.2 * TAXA
+    assert len(vd.so_fala(np.zeros(TAXA, np.float32))) == TAXA  # sem voz: devolve igual
+
+
+def test_nota_nao_cai_com_pausa_depois_da_palavra() -> None:
+    verificador = _verificador()
+    voz = _voz(150, 2.0, ruido=0.05, semente=3)
+    corrida = verificador.nota(voz)
+    com_pausa = verificador.nota(
+        np.concatenate([voz[:12000], np.zeros(int(1.5 * TAXA), np.float32), voz[12000:]])
+    )
+    assert corrida is not None and com_pausa is not None
+    assert abs(corrida - com_pausa) < 0.02
+
+
+def test_guarda_os_ultimos_trechos(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(vd, "MAX_ULTIMAS", 3)
+    dono = vd.impressao(embutir_falso, [_voz(150)])
+    verificador = vd.VerificadorVoz(embutir_falso, dono, 0.9, guardar_em=tmp_path / "ult")
+    for i in range(5):
+        verificador.e_dono(_voz(150 + i))
+    verificador.e_dono(np.zeros(TAXA, np.float32))  # curta: guarda com "curta" no nome
+    nomes = sorted(p.name for p in (tmp_path / "ult").glob("*.wav"))
+    assert len(nomes) == 3 and nomes[-1].endswith("_curta.wav")
+
+
+def test_cadastro_ignora_tv_que_era_o_dono(tmp_path: Path) -> None:
+    pasta = tmp_path / "amostras" / ap.NEGATIVAS
+    for nome, freq in (
+        ("20261220-180254-1_gravacao_tv.wav", 150),
+        ("20261220-185031-1_gravacao_tv.wav", 430),
+    ):
+        ap.gravar_wav(pasta / nome, (_voz(freq, 3.0) * 32767).astype(np.int16).tobytes())
+    assert len(cadastrar_voz._ler_pasta(tmp_path, "gravacao_tv")) == 2
+    assert len(cadastrar_voz._ler_pasta(tmp_path, "gravacao_tv", ("20261220-1802",))) == 1
