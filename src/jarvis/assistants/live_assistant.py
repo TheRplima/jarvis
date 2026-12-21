@@ -17,8 +17,13 @@ from google import genai
 from google.genai import types
 
 from jarvis import avisos, mudo, tela
-from jarvis.assistants import buffer_fala
-from jarvis.assistants.ativacao import DetectorOpenWakeWord, ErroAtivacao, PortaoAtivacao
+from jarvis.assistants import aprendizado_ativacao, buffer_fala
+from jarvis.assistants.ativacao import (
+    DetectorOpenWakeWord,
+    ErroAtivacao,
+    PortaoAtivacao,
+    tocar_bip,
+)
 from jarvis.assistants.audio import CHUNK, MIC_MIME_TYPE, MIC_RATE, SPEAKER_RATE, AudioIO
 from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice
 from jarvis.assistants.observer import AssistantObserver, NullObserver, pcm_level
@@ -262,8 +267,11 @@ class LiveAssistant:
         # da sessao atual. ``_detector_falhou``: nao tenta carregar de novo a cada reconexao.
         self._detector: Any = None
         self._detector_falhou = False
+        # Aprendizado da palavra (modelo pessoal): junta e rotula amostras durante o uso.
+        self._coletor: aprendizado_ativacao.Coletor | None = None
         self._ativacao: PortaoAtivacao | None = None
         self._ativacao_acordada = False  # janela aberta quando a sessao anterior terminou
+        self._ativacao_chamada = False  # ele puxou conversa antes de o portao existir
         # Retomada de sessao: handle mais recente dado pelo Google e o pedido de renovacao.
         self._handle_retomada: str | None = None
         self._renovar_ate: float | None = None
@@ -296,6 +304,7 @@ class LiveAssistant:
             self.settings.idioma,
             self.settings.personalidade,
             memoria_do_registro(self.registry),
+            palavra_ativacao=self.settings.palavra_ativacao,
         )
         declarations = [
             types.FunctionDeclaration.from_callable(client=self.client, callable=func)
@@ -451,6 +460,9 @@ class LiveAssistant:
             return 0.0
         _print_safe(f"(Jarvis: {avisos.TEXTO_INTERNET})")
         self._notify_optional("on_transcript", "sistema", avisos.TEXTO_INTERNET)
+        if self._em_espera():  # ninguem conversando: o aviso fica so na tela
+            logger.info("queda em espera: aviso de internet so na tela")
+            return 0.0
         pcm = avisos.pcm_aviso("internet", self.settings.voice, self.avisos_dir)
         if pcm is None or self.audio is None:
             return 0.0
@@ -514,8 +526,13 @@ class LiveAssistant:
                 ),
                 timeout=CONNECT_TIMEOUT_S,
             )
-            if self.failures:  # voltou de uma queda: ele mesmo avisa, em voz
+            if self.failures and self._em_espera():
+                # Palavra de ativacao em espera (ninguem conversando): volta calado. Avisar em
+                # voz abria a janela e o Jarvis ouvia a TV como se fosse o senhor.
+                logger.info("reconectado apos %d queda(s), em silencio (em espera)", self.failures)
+            elif self.failures:  # voltou de uma queda no meio da conversa: avisa em voz
                 await _enviar_texto(session, RECONNECT_NOTICE)
+                self._chamar_ativacao()  # ele avisa em voz: o senhor pode responder
                 self._arm_reply_deadline()  # texto enviado: espera a resposta dele
                 logger.info("reconectado apos %d queda(s)", self.failures)
             else:
@@ -630,6 +647,7 @@ class LiveAssistant:
                 else:
                     pedido = LEMBRETE_PEDIDO.format(fala=fala)
                 await _enviar_texto(session, pedido)
+                self._chamar_ativacao()  # lembrete em voz: o senhor pode responder
                 enviado = True
             finally:
                 if not enviado:  # a sessao caiu antes: anuncia na proxima
@@ -714,8 +732,19 @@ class LiveAssistant:
                         portao.reiniciar()
                 if ativacao is not None:
                     pedacos, evento = await asyncio.to_thread(ativacao.processar, ouvido, pedacos)
-                    if evento == "acordou":
-                        logger.info("palavra de ativação: ouvindo")
+                    self._aprender(evento, ativacao)
+                    if evento in ("acordou", "renovou"):
+                        logger.info(
+                            "palavra de ativação: %s (nota %s)",
+                            "ouvindo" if evento == "acordou" else "ouvida de novo",
+                            "?" if ativacao.nota is None else f"{ativacao.nota:.2f}",
+                        )
+                        if self.settings.bip_ativacao:
+                            tocar_bip()
+                        if evento == "acordou":
+                            self._notify_optional("on_state", "listening")
+                    elif evento == "chamado":
+                        logger.info("palavra de ativação: ouvindo (o Jarvis puxou conversa)")
                         self._notify_optional("on_state", "listening")
                     elif evento == "dormiu":
                         await self._ativacao_dormiu(session, ativacao)
@@ -766,27 +795,46 @@ class LiveAssistant:
         if not self.settings.palavra_ativacao or self._detector_falhou:
             return None
         if self._detector is None:
+            pasta = aprendizado_ativacao.pasta_padrao()
+            if self.settings.aprender_ativacao and self._coletor is None:
+                try:
+                    self._coletor = aprendizado_ativacao.Coletor(pasta)
+                    aprendizado_ativacao.definir_coletor(self._coletor)
+                except Exception:  # noqa: BLE001 - sem aprendizado, a palavra segue normal
+                    logger.warning("aprendizado da ativação desligado", exc_info=True)
             try:
                 self._detector = await asyncio.to_thread(
                     DetectorOpenWakeWord,
                     self.settings.modelo_ativacao,
                     self.settings.limiar_ativacao,
+                    self.settings.seguidas_ativacao,
+                    pasta / aprendizado_ativacao.ARQUIVO_MODELO,
+                    self.settings.modo_ativacao,
+                    self.settings.limiar_pessoal,
+                    None if self._coletor is None else self._coletor.evento_detector,
                 )
             except ErroAtivacao as erro:
                 self._detector_falhou = True
                 logger.error("palavra de ativação desligada: %s", erro)
                 return None
             logger.info(
-                "palavra de ativação ligada (modelo %s, limiar %.2f, janela %.0f s)",
+                "palavra de ativação ligada (modelo %s, limiar %.2f, %d quadros seguidos, "
+                "janela %.0f s, teto %.0f s, modelo pessoal %s, modo %s, aprendendo %s)",
                 self.settings.modelo_ativacao,
                 self.settings.limiar_ativacao,
+                self.settings.seguidas_ativacao,
                 self.settings.janela_conversa_s,
+                self.settings.teto_conversa_s,
+                "pronto" if getattr(self._detector, "pessoal_ativo", False) else "ainda não",
+                self.settings.modo_ativacao,
+                "sim" if self._coletor is not None else "não",
             )
         ativacao = PortaoAtivacao(
             self._detector,
             CHUNK / MIC_RATE,
             janela_s=self.settings.janela_conversa_s,
             ocupado=self._ocupado_na_conversa,
+            teto_s=self.settings.teto_conversa_s,
             relogio=self._clock,
         )
         self._ultimo_envio = self._clock()
@@ -795,7 +843,48 @@ class LiveAssistant:
         else:
             ativacao.dormir()
             self._notify_optional("on_state", "idle")
+        if self._ativacao_chamada:  # ele ja avisou algo em voz (ex.: reconexao)
+            self._ativacao_chamada = False
+            ativacao.chamar()
         return ativacao
+
+    def _aprender(self, evento: str, ativacao: PortaoAtivacao) -> None:
+        """Passa o que aconteceu ao aprendizado da palavra (nunca derruba o microfone)."""
+        coletor = self._coletor
+        if coletor is None:
+            return
+        trecho = getattr(self._detector, "trecho", None)
+        try:
+            if evento == "acordou" and trecho is not None:
+                info = dict(getattr(self._detector, "ultima_info", {}) or {})
+                coletor.disparo(trecho(), info)
+            elif evento == "dormiu":
+                coletor.dormiu()
+            elif not ativacao.acordado and trecho is not None:
+                coletor.fundo(trecho)
+        except Exception:  # noqa: BLE001 - aprender nunca atrapalha a conversa
+            logger.debug("falha no aprendizado da ativação", exc_info=True)
+
+    def _em_espera(self) -> bool:
+        """Palavra de ativacao ligada e janela fechada: ninguem esta conversando com ele."""
+        if not self.settings.palavra_ativacao or self._detector_falhou:
+            return False
+        if self._ativacao is not None:
+            return not self._ativacao.acordado
+        return not self._ativacao_acordada
+
+    def _chamar_ativacao(self) -> None:
+        """O Jarvis puxou conversa: com a palavra de ativacao, abre a janela para a resposta.
+
+        So isso acorda sem a palavra. A resposta do Google ao resto de audio que chegou quando
+        a janela fechou nao reabre nada (era o que encadeava conversas com a TV).
+        """
+        if not self.settings.palavra_ativacao:
+            return
+        if self._ativacao is not None:
+            self._ativacao.chamar()
+        else:
+            self._ativacao_chamada = True
 
     async def _ativacao_dormiu(
         self, session: Any, ativacao: PortaoAtivacao, desligar: bool = False
@@ -803,6 +892,8 @@ class LiveAssistant:
         """Janela de conversa fechou: avisa o Google que o audio acabou e mostra "em espera"."""
         if desligar:
             ativacao.dormir()
+            if self._coletor is not None:
+                self._coletor.dormiu()
         logger.info("palavra de ativação: em espera")
         self._notify_optional("on_level", 0.0)
         self._notify_optional("on_state", "idle")
@@ -837,6 +928,11 @@ class LiveAssistant:
                         self._nova_fala_no_registro()
                         if self._ativacao is not None:
                             self._ativacao.atividade()  # conversa segue: janela fica aberta
+                            if self._coletor is not None and self._ativacao.acordado:
+                                self._coletor.fala(
+                                    content.input_transcription.text,
+                                    getattr(self._detector, "trecho", None),
+                                )
                         if not self._turn_answered:
                             self._arm_reply_deadline()  # o senhor falou: conta o tempo
                 atualizacao = getattr(message, "session_resumption_update", None)
@@ -847,6 +943,16 @@ class LiveAssistant:
                     self._pedir_renovacao(aviso_fim.time_left)
                 if self._from_model(message):
                     self._model_replied()
+                if self._coletor is not None and (
+                    message.data
+                    or message.tool_call
+                    or (
+                        content
+                        and content.output_transcription
+                        and content.output_transcription.text
+                    )
+                ):
+                    self._coletor.resposta()  # ele respondeu: a ativacao era com ele
                 if message.data:
                     self._conferir_taxa(message)
                     self.voice.on_model_audio(message.data)
@@ -1192,6 +1298,7 @@ class LiveAssistant:
                 video=types.Blob(data=imagem.dados, mime_type=imagem.mime)
             )
             await _enviar_texto(session, PEDIDO_TELA_BOTAO)
+            self._chamar_ativacao()  # botao da tela: o senhor pode comentar sem a palavra
         except Exception:  # noqa: BLE001 - sessao caiu no meio
             logger.exception("nao consegui enviar a imagem da tela (botao)")
             return False, MSG_TELA_FALHA_ENVIO

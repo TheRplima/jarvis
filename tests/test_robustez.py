@@ -354,6 +354,38 @@ def test_internet_cai_e_ele_avisa_e_reconecta(cena: Callable[..., Cena], momento
     _rodar(cenario)
 
 
+class _DetectorNunca:
+    def detectou(self, pcm: bytes) -> bool:
+        return False
+
+    def reiniciar(self) -> None:
+        pass
+
+
+def test_queda_em_espera_reconecta_calado(cena: Callable[..., Cena]) -> None:
+    """Palavra de ativacao em espera (TV ligada, ninguem falando com ele): a queda nao fala
+    nada nem abre a janela, senao ele ouvia a TV como se fosse o senhor."""
+    c = cena(palavra_ativacao=True)
+    c.jarvis._detector = _DetectorNunca()  # type: ignore[assignment]
+
+    async def cenario() -> None:
+        c.tarefa = asyncio.create_task(c.jarvis.run())
+        await _esperar(lambda: len(c.cliente.sessoes) >= 1)
+        await _esperar(lambda: "open_mic" in c.audio.eventos)
+        s1 = c.cliente.atual
+        s1.por(_api_error(1006, "abnormal closure"))
+        await _esperar(lambda: len(c.cliente.sessoes) >= 2)
+        s2 = c.cliente.atual
+        await asyncio.sleep(0.2)
+        assert live.RECONNECT_NOTICE not in s2.textos
+        assert c.audio.tocou(MARCA_INTERNET) == 0  # aviso so na tela
+        assert avisos.TEXTO_INTERNET in c.observador.sistema()
+        assert c.jarvis._ativacao is not None and not c.jarvis._ativacao.acordado
+        await c.parar()
+
+    _rodar(cenario)
+
+
 def test_modelo_mudo_estoura_o_tempo_toca_aviso_e_reconecta(cena: Callable[..., Cena]) -> None:
     c = cena(resposta_timeout_s=0.3)
 

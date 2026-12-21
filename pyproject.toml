@@ -46,6 +46,7 @@ camera = ["opencv-python-headless>=4.10,<6"]
 
 [project.scripts]
 jarvis = "jarvis.__main__:main"
+jarvis-treinar-ativacao = "jarvis.treinar_ativacao:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

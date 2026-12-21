@@ -47,7 +47,7 @@ TUDO = {
     "memoria": True,
 }
 
-SEMPRE_LIBERADAS = ("current_time", "desfazer")
+SEMPRE_LIBERADAS = ("current_time", "desfazer", "avaliar_ativacao")
 
 # Contrato da rodada 0.9: ferramenta -> o que precisa estar ligado.
 CONTRATO: dict[str, tuple[str, Any] | None] = {
@@ -90,6 +90,7 @@ CONTRATO: dict[str, tuple[str, Any] | None] = {
     "memoria_lembrar": ("memoria", True),
     "memoria_consultar": ("memoria", True),
     "memoria_esquecer": ("memoria", True),
+    "avaliar_ativacao": None,
     "agendar_acao": ("dia_a_dia", True),
     "listar_agendamentos": ("dia_a_dia", True),
     "cancelar_agendamento": ("dia_a_dia", True),
@@ -219,7 +220,8 @@ def test_cada_categoria_liga_so_as_suas(categoria: str) -> None:
 
 def test_outros_drives_nao_libera_ferramenta_nenhuma() -> None:
     ligado = {**DESLIGADO, "outros_drives": True}
-    assert [f for f in CONTRATO if permissoes.permitido(f, ligado)] == list(SEMPRE_LIBERADAS)
+    liberadas = [f for f in CONTRATO if permissoes.permitido(f, ligado)]
+    assert sorted(liberadas) == sorted(SEMPRE_LIBERADAS)
 
 
 @pytest.mark.parametrize(
@@ -263,7 +265,7 @@ def test_registry_sem_arquivo_de_preferencias_bloqueia_tudo(tmp_path: Path, pref
     assert not prefs.exists()
     assert "Essa ação está desligada" not in reg.get("current_time")()
     for nome in reg.names:
-        if nome in ("current_time", "desfazer"):
+        if nome in SEMPRE_LIBERADAS:
             continue
         resultado = reg.get(nome)(*["x"] * _obrigatorios(reg, nome))
         assert resultado == permissoes.mensagem_bloqueio(nome), nome

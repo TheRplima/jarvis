@@ -10,6 +10,19 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Palavra de ativação própria, que aprende com o uso** (etapa 2): um modelo pessoal treinado
+  com o áudio da casa reconhece a chamada do senhor (padrão: só "Jarvis", `JARVIS_ATIVACAO_MODO=
+  pessoal`; `verificar` = o "Hey Jarvis" pronto dispara e o pessoal confirma). Largada com
+  `python -m jarvis.treinar_ativacao gravar` (30 chamadas, 1 min da sua fala, 2 min de TV) e
+  `relatorio`. Depois ele aprende sozinho: ativação seguida de pedido no tempo de costume do
+  senhor e resposta vira chamada; ninguém falou ou o Jarvis ficou quieto (TV) vira negativo;
+  quase-disparo seguido de chamada vira "chamada perdida"; "não te chamei"/"foi a TV" (ferramenta
+  `avaliar_ativacao`) corrige o último; a cada 3 min em espera um trecho do som da casa vira
+  negativo. A cada 25 amostras novas ele treina em segundo plano e só troca de modelo se a
+  validação passar (≥ 80% das chamadas, nenhum disparo nos negativos). Tudo fica no PC em
+  `%APPDATA%\Jarvis\ativacao` (até 1.500 trechos de 3 s por tipo); `JARVIS_APRENDER_ATIVACAO=nao`
+  desliga a coleta. O modelo é um `.npz` só com números (sem pickle).
+
 - **Olhar pela câmera (webcam)**: nova ferramenta `look_through_camera` e permissão **Olhar
   pela câmera** (desligada por padrão). "O que é isso que estou segurando?", "tem alguém na
   sala?": o Jarvis abre a webcam, tira UMA foto (JPEG, só na memória), fecha a câmera e manda
@@ -63,6 +76,18 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   Modelo próprio: `JARVIS_MODELO_ATIVACAO` com o caminho de um `.onnx`.
 
 ### Corrigido
+
+- **Palavra de ativação disparando com a TV**: um disparo falso virava 15 minutos de conversa
+  com a TV (pesquisas sobre o documentário). Agora: (1) a resposta do Google ao resto de áudio
+  quando a janela fecha não reabre a janela (era a reativação em cadeia); só lembrete,
+  reconexão e o botão da tela acordam sem a palavra; (2) a janela tem teto
+  (`JARVIS_TETO_CONVERSA_S`, padrão 120 s; dizer a palavra de novo renova); (3) limiar padrão
+  0,7, e quantos quadros de 80 ms seguidos acima dele contam (`JARVIS_ATIVACAO_SEGUIDAS`, padrão 1:
+  o hey_jarvis costuma ter só 1 quadro alto quando o senhor fala); (4) bip curto ao
+  ouvir a palavra (`JARVIS_BIP_ATIVACAO`); (5) regra no prompt para ficar calado com fala que
+  não é com ele (TV, vídeo); (6) a nota de cada disparo e quase-disparo vai para o log.
+  (7) queda de internet em espera (ninguém conversando) reconecta calada: o aviso fica só na
+  tela, sem voz e sem abrir a janela (antes ele avisava em voz e ouvia a TV em seguida).
 
 - **Quedas a cada 10 minutos e em espera**: o Google encerra cada conexão Live por volta de
   10 min (avisa com GoAway) e fecha por inatividade depois de ~2 min sem nada do cliente. O
