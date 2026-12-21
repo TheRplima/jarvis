@@ -142,7 +142,7 @@ class PilotTools:
         Args:
             numero: o #numero do item, so quando o nome se repete (0 = usar o nome).
             nome: nome visivel do item, se nao tiver o numero.
-            app: o mesmo app usado em pilot_ver_janela (vazio = janela da frente).
+            app: o mesmo app usado em pilot_ver_janela (vazio = a ultima janela lida).
             duplo: clique duplo.
             direito: clique com o botao direito.
         """
@@ -195,7 +195,7 @@ class PilotTools:
             texto: o que digitar.
             numero: #numero do campo, so se o nome se repete (0 = pelo nome ou o selecionado).
             campo: nome do campo, se nao tiver o numero.
-            app: o mesmo app usado em pilot_ver_janela (vazio = janela da frente).
+            app: o mesmo app usado em pilot_ver_janela (vazio = a ultima janela lida).
         """
         recusa = self._pilot.checar()
         if recusa:
@@ -242,7 +242,7 @@ class PilotTools:
 
         Args:
             teclas: a tecla ou o atalho, com "+" entre as teclas.
-            app: o mesmo app usado em pilot_ver_janela (vazio = janela da frente).
+            app: o mesmo app usado em pilot_ver_janela (vazio = a ultima janela lida).
         """
         recusa = self._pilot.checar()
         if recusa:
