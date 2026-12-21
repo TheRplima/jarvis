@@ -5,7 +5,7 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
     {"arquivos": "nenhum" | "ler" | "ler_gravar" | "ler_gravar_excluir",
      "apps": bool, "internet": bool, "email": bool, "outros_drives": bool,
      "dia_a_dia": bool, "tela": bool, "camera": bool, "nexus": bool, "casa": bool, "memoria": bool,
-     "pilot": bool}
+     "pilot": bool, "pilot_avancado": bool}
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
@@ -40,6 +40,7 @@ CHAVE_NEXUS = "nexus"
 CHAVE_CASA = "casa"
 CHAVE_MEMORIA = "memoria"
 CHAVE_PILOT = "pilot"
+CHAVE_PILOT_AVANCADO = "pilot_avancado"
 
 # Niveis de Arquivos, do menor para o maior (cada um inclui os anteriores).
 NIVEIS_ARQUIVOS: tuple[str, ...] = ("nenhum", "ler", "ler_gravar", "ler_gravar_excluir")
@@ -55,6 +56,7 @@ CHAVES_BOOL: tuple[str, ...] = (
     CHAVE_CASA,
     CHAVE_MEMORIA,
     CHAVE_PILOT,
+    CHAVE_PILOT_AVANCADO,
 )
 CHAVES: tuple[str, ...] = (CHAVE_ARQUIVOS, *CHAVES_BOOL)
 
@@ -72,6 +74,7 @@ PADRAO: Mapping[str, Any] = types.MappingProxyType(
         CHAVE_CASA: False,
         CHAVE_MEMORIA: False,
         CHAVE_PILOT: False,
+        CHAVE_PILOT_AVANCADO: False,
     }
 )
 
@@ -281,6 +284,12 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
             "voz. Esc duas vezes ou mexer o mouse para. Excluir, enviar e comprar pedem o seu "
             "Sim. O que aparece nas janelas vai para a IA do Google.",
         ),
+        CHAVE_PILOT_AVANCADO: (
+            "Modo Pilot avançado",
+            "Com o Modo Pilot ligado, também deixa usar o Win+R, o PowerShell, o Prompt de "
+            'Comando e o Terminal, quando você diz "modo pilot avançado". Cada comando pede o '
+            "seu Sim numa janela antes de rodar. Use só se souber o que os comandos fazem.",
+        ),
     }
 )
 SEMPRE_BLOQUEADO: tuple[str, ...] = (
@@ -361,6 +370,12 @@ def permitido(ferramenta: str, permissoes: object) -> bool:
 def mensagem_bloqueio(ferramenta: str) -> str:
     """Frase devolvida a IA quando a ferramenta esta desligada."""
     return MSG_BLOQUEIO.format(nome=nome_amigavel(ferramenta))
+
+
+def pilot_avancado(permissoes: object) -> bool:
+    """True se o modificador "Modo Pilot avancado" esta ligado (junto com o Modo Pilot)."""
+    p = normalizar(permissoes)
+    return bool(p[CHAVE_PILOT] and p[CHAVE_PILOT_AVANCADO])
 
 
 def outros_drives(permissoes: object) -> bool:

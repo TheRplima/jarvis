@@ -123,6 +123,7 @@ Engrenagem > **Permissões**. **Tudo começa desligado.** A mudança vale na hor
 | **Olhar a tela** | Ver a sua tela só quando você pede, para explicar o que aparece. Nada é gravado. |
 | **Olhar pela câmera** | Tirar uma foto pela webcam só quando você pede. Nada é gravado; a foto vai para a IA do Google. Precisa de `pip install -e .[camera]`. |
 | **Modo Pilot** | Clicar, digitar e apertar teclas no PC quando você liga o modo por voz. Esc duas vezes ou mexer o mouse para; desliga sozinho após 5 minutos parado. Excluir, enviar, comprar e Enter que envia pedem o seu Sim numa janela. Nunca mexe em terminal, PowerShell, Registro, cofres de senha, editores de código nem digita senhas. O que aparece nas janelas vai para a IA do Google. Precisa de `pip install -e .[pilot]`. |
+| **Modo Pilot avançado** | Junto com o Modo Pilot, libera o Win+R, o PowerShell, o Prompt de Comando e o Terminal quando você diz "liga o modo pilot avançado". Cada comando pede o seu Sim numa janela mostrando o que vai rodar. Use só se souber o que os comandos fazem. |
 | **Outros discos** | Mexer fora das suas pastas pessoais (disco `D:`, pendrive). Desligado, só a sua pasta de usuário. |
 
 **Sempre bloqueado** (não tem como ligar): arquivos de chave e senha, pastas do Windows,

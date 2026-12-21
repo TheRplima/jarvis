@@ -25,6 +25,12 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   O que aparece na janela conta como conteúdo de fora (a barreira contra prompt injection vale)
   e ligar o modo depois de ler conteúdo de fora é recusado. Não pode ser agendado. Precisa do
   extra `pip install -e ".[pilot]"`. Adaptado do OpenUltron (Apache 2.0).
+  **Modo Pilot avançado** (permissão própria, desligada por padrão; "liga o modo pilot
+  avançado"): libera atalhos com a tecla Windows (Win+R) e as janelas Executar, PowerShell,
+  Prompt de Comando e Terminal. Cada Enter (ou OK do Executar) nelas pede o Sim numa janela
+  mostrando o comando digitado; quebra de linha, colar e clique direito nessas janelas são
+  recusados. Registro, Gerenciador de Tarefas, cofres de senha, editores de código e a janela do
+  Jarvis continuam fora. Volta ao normal quando o modo desliga.
 
 - **Voz do dono**: com a palavra de ativação ligada e a voz cadastrada, a palavra só acorda o
   Jarvis quando quem chamou foi o senhor; a TV, um vídeo ou uma visita dizendo "Jarvis" não

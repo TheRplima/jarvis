@@ -2349,8 +2349,8 @@
   // ---------------- permissoes (mesmo modelo do Python: tools/permissoes.py)
   // Tudo desligado por padrao; valor estranho vira desligado.
   const NIVEIS_ARQUIVOS = ["nenhum", "ler", "ler_gravar", "ler_gravar_excluir"];
-  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria", "pilot"];
-  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false, pilot: false };
+  const CHAVES_PERM = ["apps", "internet", "email", "outros_drives", "dia_a_dia", "tela", "camera", "nexus", "casa", "memoria", "pilot", "pilot_avancado"];
+  const PERM_DESLIGADO = { arquivos: "nenhum", apps: false, internet: false, email: false, outros_drives: false, dia_a_dia: false, tela: false, nexus: false, casa: false, memoria: false, pilot: false, pilot_avancado: false };
   function normalizarPermissoes(bruto) {
     const b = bruto && typeof bruto === "object" ? bruto : {};
     const p = { arquivos: NIVEIS_ARQUIVOS.includes(b.arquivos) ? b.arquivos : "nenhum" };
@@ -2378,6 +2378,7 @@
       { id: "casa", rotulo: "Controlar a casa", descricao: "Liga, desliga e diz o estado dos aparelhos que você liberou no Home Assistant. Fechadura, alarme e portão nunca." },
       { id: "memoria", rotulo: "Memória de longo prazo", descricao: "Guarda no seu vault do Obsidian o que você pede para lembrar e usa nas próximas conversas. Esses fatos vão para a IA do Google." },
       { id: "pilot", rotulo: "Modo Pilot", descricao: "Deixa o Jarvis clicar, digitar e apertar teclas no PC quando você liga o modo por voz. Esc duas vezes ou mexer o mouse para. Excluir, enviar e comprar pedem o seu Sim. O que aparece nas janelas vai para a IA do Google." },
+      { id: "pilot_avancado", rotulo: "Modo Pilot avançado", descricao: "Com o Modo Pilot ligado, também deixa usar o Win+R, o PowerShell, o Prompt de Comando e o Terminal, quando você diz \"modo pilot avançado\". Cada comando pede o seu Sim numa janela antes de rodar. Use só se souber o que os comandos fazem." },
     ],
     sempre_bloqueado: [
       "Arquivos de chave e senha (.env e afins)", "Pasta do Windows", "Arquivos de Programas", "ProgramData",
@@ -3703,8 +3704,10 @@
       mostrarOlhandoTela(ativo === true, texto);
     },
     // Modo Pilot ligado (true) ou desligado (false): selo no topo enquanto estiver ligado.
-    pilot(ligado) {
-      $("aviso-pilot").hidden = ligado !== true;
+    pilot(ligado, avancado) {
+      const selo = $("aviso-pilot");
+      selo.textContent = avancado === true ? "modo pilot avançado · Esc 2x para parar" : "modo pilot · Esc 2x para parar";
+      selo.hidden = ligado !== true;
     },
     // A chave do Google parou de funcionar: faixa no topo com "Atualizar chave".
     avisoChave(mensagem) {

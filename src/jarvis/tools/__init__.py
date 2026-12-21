@@ -163,6 +163,9 @@ class ToolRegistry:
             confirm=confirm,
             confirm_timeout_s=confirm_timeout_for(settings),
             fontes_lidas=self._guarda_externo.fontes,
+            avancado_liberado=lambda: permissoes.pilot_avancado(
+                _ler_permissoes(self._permissoes_atuais)
+            ),
         )
         providers: tuple[Any, ...] = (
             SystemTools(),

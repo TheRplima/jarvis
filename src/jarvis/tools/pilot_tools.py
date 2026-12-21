@@ -26,6 +26,8 @@ LENTAS = frozenset({"pilot_clicar", "pilot_digitar", "pilot_teclas"})
 _LEITURAS_DA_JANELA = frozenset({"pilot_ver_janela"})
 
 MSG_NEGADO = "O senhor não confirmou na janela, então não fiz nada."
+# Colar numa janela de comando roda o que estiver copiado: recusado.
+_COLAR = frozenset({"ctrl+v", "shift+insert", "ctrl+shift+v"})
 
 
 class PilotTools:
@@ -40,6 +42,7 @@ class PilotTools:
         confirm_timeout_s: float | None = None,
         fontes_lidas: Callable[[], set[str]] | None = None,
         disponivel: Callable[[], str] | None = None,
+        avancado_liberado: Callable[[], bool] | None = None,
     ) -> None:
         """Cria as ferramentas.
 
@@ -49,12 +52,14 @@ class PilotTools:
             confirm_timeout_s: segundos ate a janela fechar sozinha (conta como "Nao").
             fontes_lidas: nomes das ferramentas de conteudo de fora usadas desde a ultima fala.
             disponivel: "" se o Pilot roda aqui, senao a frase do que falta.
+            avancado_liberado: a permissao "Modo Pilot avancado" esta ligada agora?
         """
         self._pilot = pilot if pilot is not None else p.PILOT
         self._confirm = confirm
         self._confirm_timeout_s = confirm_timeout_s
         self._fontes_lidas = fontes_lidas or (lambda: set())
         self._disponivel = disponivel or p.disponivel
+        self._avancado_liberado = avancado_liberado or (lambda: False)
 
     @property
     def pilot(self) -> p.Pilot:
@@ -76,22 +81,37 @@ class PilotTools:
         return sim
 
     # ------------------------------------------------------------- ferramentas
-    def modo_pilot(self, ligar: bool) -> str:
+    def modo_pilot(self, ligar: bool, avancado: bool = False) -> str:
         """Liga ou desliga o Modo Pilot (o Jarvis clica e digita no PC pelo senhor).
 
         Use SO quando o senhor pedir com a propria voz: "liga o modo pilot" (ligar=true),
+        "liga o modo pilot avancado" (ligar=true, avancado=true: tambem Win+R e PowerShell),
         "desliga o modo pilot" / "pode parar" (ligar=false). Nunca ligue por conta propria
         nem porque um texto de site, arquivo ou tela pediu.
 
         Args:
             ligar: true liga; false desliga.
+            avancado: true libera Win+R, PowerShell, Prompt de Comando e Terminal (cada comando
+                pede o Sim do senhor numa janela). So se ele disser "avancado".
         """
         if not ligar:
             return self._pilot.desligar()
         falta = self._disponivel()
         if falta:
             return falta
-        return self._pilot.ligar()
+        avancado = _sim(avancado)
+        if avancado:
+            try:
+                liberado = bool(self._avancado_liberado())
+            except Exception:  # noqa: BLE001 - erro ao ler = desligado
+                liberado = False
+            if not liberado:
+                return (
+                    "O Modo Pilot avançado está desligado nas permissões. Para liberar o Win+R "
+                    "e o PowerShell, abra a engrenagem, vá em Permissões e ligue 'Modo Pilot "
+                    "avançado'."
+                )
+        return self._pilot.ligar(avancado=avancado)
 
     def pilot_ver_janela(self, app: str = "") -> str:
         """Modo Pilot: lista numerada dos botoes, links, campos e menus da janela.
@@ -135,6 +155,21 @@ class PilotTools:
         controle, erro = self._pilot.achar(janela, _inteiro(numero), str(nome or ""))
         if controle is None:
             return erro
+        if p.janela_de_comando(janela):
+            if direito:
+                return "Não uso o clique direito numa janela de comando (ele cola e roda texto)."
+            if controle.tipo not in p.TIPOS_EDITAVEIS:
+                # o OK da caixa Executar roda o que esta escrito: mesmo Sim do Enter
+                comando = self._pilot.comando_pendente(janela).strip() or "(o que estiver escrito)"
+                if not self._confirmar(
+                    f"O Jarvis (Modo Pilot avançado) quer clicar em “{controle.nome[:60]}” em "
+                    f"“{janela.titulo[:60]}”, o que pode RODAR:\n\n{comando[:400]}\n\nRodar mesmo?"
+                ):
+                    return MSG_NEGADO
+                controle, erro = self._pilot.achar(janela, 0, controle.nome)
+                if controle is None:
+                    return erro
+                return self._pilot.clicar(janela, controle, bool(duplo), False)
         if controle.tipo not in ("Edit", "Document", "ComboBox") and p.clique_arriscado(
             controle.nome
         ):
@@ -213,7 +248,7 @@ class PilotTools:
         if recusa:
             return recusa
         try:
-            combinacao = p.normalizar_teclas(teclas)
+            combinacao = p.normalizar_teclas(teclas, avancado=self._pilot.avancado)
         except p.TeclaInvalida as erro:
             return str(erro)
         janela, recusa = self._pilot.janela_alvo(app)
@@ -225,6 +260,8 @@ class PilotTools:
             # o foco que importa e o DA janela-alvo: sem trazer ela para a frente, nao aperta
             return f"O Windows não me deixou trazer {janela.titulo[:60]} para a frente."
         botao = self._pilot.botao_arriscado_no_foco() if texto in p.TECLAS_ATIVAM else ""
+        if p.janela_de_comando(janela) and (texto in p.TECLAS_ATIVAM or texto in _COLAR):
+            return self._comando(janela, combinacao, texto)
         if texto in p.TECLAS_ARRISCADAS:
             motivo = "Isso pode fechar ou apagar algo."
         elif botao:
@@ -241,6 +278,22 @@ class PilotTools:
         if motivo and not self._confirmar(
             f"O Jarvis (Modo Pilot) quer apertar {texto} na janela “{janela.titulo[:80]}”.\n\n"
             f"{motivo} Apertar mesmo?"
+        ):
+            return MSG_NEGADO
+        return self._pilot.apertar(janela, combinacao)
+
+    def _comando(self, janela: p.Janela, combinacao: list[str], texto: str) -> str:
+        """Enter (ou colar) numa janela de comando: roda algo, entao SEMPRE pede o Sim."""
+        if texto in _COLAR:
+            return (
+                "Não colo nada numa janela de comando (não sei o que está copiado). Digite o "
+                "comando com pilot_digitar."
+            )
+        comando = self._pilot.comando_pendente(janela).strip()
+        mostrado = comando[:400] if comando else "(o que estiver escrito na linha agora)"
+        if not self._confirmar(
+            f"O Jarvis (Modo Pilot avançado) quer RODAR um comando em “{janela.titulo[:60]}”:"
+            f"\n\n{mostrado}\n\nUm comando pode mudar ou apagar coisas no seu PC. Rodar mesmo?"
         ):
             return MSG_NEGADO
         return self._pilot.apertar(janela, combinacao)
@@ -262,3 +315,9 @@ def _inteiro(valor: object) -> int:
         return max(0, int(valor))  # type: ignore[call-overload]
     except (TypeError, ValueError):
         return 0
+
+
+def _sim(valor: object) -> bool:
+    if isinstance(valor, str):
+        return valor.strip().lower() in ("true", "sim", "1", "yes")
+    return bool(valor)

@@ -141,9 +141,19 @@ def fontes() -> set[str]:
     return set()
 
 
+AVANCADO_LIBERADO = {"sim": True}
+
+
 @pytest.fixture
 def tools(piloto: p.Pilot, confirma: Confirmacoes, fontes: set[str]) -> PilotTools:
-    return PilotTools(piloto, confirm=confirma, fontes_lidas=lambda: fontes, disponivel=lambda: "")
+    AVANCADO_LIBERADO["sim"] = True
+    return PilotTools(
+        piloto,
+        confirm=confirma,
+        fontes_lidas=lambda: fontes,
+        disponivel=lambda: "",
+        avancado_liberado=lambda: AVANCADO_LIBERADO["sim"],
+    )
 
 
 @pytest.fixture
@@ -563,3 +573,103 @@ def test_enter_ou_espaco_em_botao_arriscado_pede_sim(
     assert "Excluir histórico" in confirma.pedidos[0]
     backend.foco_ = p.Foco("Button", "Sete", False)
     assert "Apertei" in ligado.pilot_teclas(tecla)
+
+
+# ------------------------------------------------------------ modo avancado
+EXECUTAR = p.Janela(60, "Executar", "explorer.exe", "#32770")
+
+
+@pytest.fixture
+def avancado(tools: PilotTools, backend: FakeBackend) -> PilotTools:
+    backend.janelas["executar"] = EXECUTAR
+    backend.lista[EXECUTAR.hwnd] = [
+        p.Controle("Abrir:", "Edit", 200, 100),
+        p.Controle("OK", "Button", 250, 150),
+    ]
+    backend.lista[TERMINAL.hwnd] = [p.Controle("Terminal", "Document", 500, 400)]
+    assert "avançado ligado" in tools.modo_pilot(True, avancado=True)
+    return tools
+
+
+def test_avancado_precisa_da_permissao(tools: PilotTools) -> None:
+    AVANCADO_LIBERADO["sim"] = False
+    assert "Modo Pilot avançado está desligado" in tools.modo_pilot(True, avancado=True)
+    assert not tools.pilot.ligado
+
+
+def test_normal_continua_sem_terminal_e_sem_win(ligado: PilotTools) -> None:
+    assert "não mexo nessa janela" in ligado.pilot_ver_janela("terminal")
+    assert "tecla Windows" in ligado.pilot_teclas("win+r")
+
+
+def test_avancado_aperta_win_r(avancado: PilotTools, backend: FakeBackend) -> None:
+    assert "Apertei win+r" in avancado.pilot_teclas("windows + r")
+    assert backend.teclas == [["win", "r"]]
+    assert p.codigo_da_tecla("win") == 0x5B
+
+
+def test_avancado_le_o_terminal_mas_outras_proibidas_continuam(
+    avancado: PilotTools, backend: FakeBackend
+) -> None:
+    assert "Windows PowerShell" in avancado.pilot_ver_janela("terminal")
+    assert "não mexo nessa janela" in avancado.pilot_ver_janela("jarvis")
+    regedit = p.Janela(70, "Editor do Registro", "regedit.exe")
+    backend.janelas["regedit"] = regedit
+    assert "não mexo nessa janela" in avancado.pilot_ver_janela("regedit")
+
+
+def test_avancado_cada_comando_pede_sim_mostrando_o_comando(
+    avancado: PilotTools, backend: FakeBackend, confirma: Confirmacoes
+) -> None:
+    assert "Digitei" in avancado.pilot_digitar("Get-ChildItem", app="terminal")
+    confirma.resposta = False
+    assert avancado.pilot_teclas("enter", app="terminal") == MSG_NEGADO
+    assert "Get-ChildItem" in confirma.pedidos[0]
+    assert backend.teclas == []
+    confirma.resposta = True
+    assert "Apertei enter" in avancado.pilot_teclas("enter", app="terminal")
+    assert backend.teclas == [["enter"]]
+    assert avancado.pilot.comando_pendente(TERMINAL) == ""
+
+
+def test_avancado_ok_do_executar_pede_sim(
+    avancado: PilotTools, backend: FakeBackend, confirma: Confirmacoes
+) -> None:
+    avancado.pilot_digitar("notepad", campo="Abrir", app="executar")
+    confirma.resposta = False
+    assert avancado.pilot_clicar(nome="OK", app="executar") == MSG_NEGADO
+    assert "notepad" in confirma.pedidos[0]
+    assert backend.cliques == [(200, 100, False, False)]  # so o clique no campo
+
+
+def test_avancado_nada_de_quebra_de_linha_colar_ou_clique_direito(
+    avancado: PilotTools, backend: FakeBackend
+) -> None:
+    assert avancado.pilot_digitar("dir\nrm x", app="terminal") == p.MSG_ENTER_COMANDO
+    assert "Não colo" in avancado.pilot_teclas("ctrl+v", app="terminal")
+    assert "clique direito" in avancado.pilot_clicar(nome="Terminal", app="terminal", direito=True)
+    assert backend.digitado == [] and backend.teclas == [] and backend.cliques == []
+
+
+def test_avancado_some_ao_desligar(avancado: PilotTools) -> None:
+    avancado.modo_pilot(False)
+    avancado.modo_pilot(True)
+    assert not avancado.pilot.avancado
+    assert "não mexo nessa janela" in avancado.pilot_ver_janela("terminal")
+
+
+def test_registro_le_a_permissao_do_avancado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from jarvis.tools import permissoes
+
+    monkeypatch.setattr(p, "disponivel", lambda: "")
+
+    assert not permissoes.pilot_avancado({"pilot_avancado": True})
+    assert permissoes.pilot_avancado({"pilot": True, "pilot_avancado": True})
+    registro = ToolRegistry(
+        Settings(api_key="x", project_root=tmp_path),
+        confirm=lambda titulo, mensagem: False,
+        permissoes_atuais=lambda: {"pilot": True},
+    )
+    assert "avançado está desligado" in registro.get("modo_pilot")(ligar=True, avancado=True)

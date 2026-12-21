@@ -33,6 +33,7 @@ DESLIGADO = {
     "casa": False,
     "memoria": False,
     "pilot": False,
+    "pilot_avancado": False,
 }
 TUDO = {
     "arquivos": "ler_gravar_excluir",
@@ -47,6 +48,7 @@ TUDO = {
     "casa": True,
     "memoria": True,
     "pilot": True,
+    "pilot_avancado": True,
 }
 
 SEMPRE_LIBERADAS = ("current_time", "desfazer", "avaliar_ativacao")
@@ -604,6 +606,7 @@ def test_permissoes_estado(prefs: Path) -> None:
         "casa",
         "memoria",
         "pilot",
+        "pilot_avancado",
     ]
     assert estado["sempre_bloqueado"] == list(permissoes.SEMPRE_BLOQUEADO)
     excluir = estado["niveis"][-1]["descricao"]

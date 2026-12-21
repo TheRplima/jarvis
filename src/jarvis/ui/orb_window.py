@@ -295,7 +295,8 @@ class OrbWindow:
 
     def on_pilot(self, ligado: bool) -> None:
         """Mostra (True) ou tira (False) o selo "modo pilot · Esc 2x para parar"."""
-        self._enqueue(f"window.jarvis.pilot({json.dumps(bool(ligado))})")
+        avancado = bool(ligado) and pilot.PILOT.avancado
+        self._enqueue(f"window.jarvis.pilot({json.dumps(bool(ligado))}, {json.dumps(avancado)})")
 
     def on_aviso_chave(self, message: str) -> None:
         """A chave do Google parou de funcionar: a janela mostra o aviso "Atualizar chave"."""

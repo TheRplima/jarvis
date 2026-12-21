@@ -159,8 +159,36 @@ MSG_JANELA_PROIBIDA = (
 )
 
 
-def janela_proibida(janela: Janela) -> bool:
-    """True se o Pilot nunca deve ler nem agir nesta janela."""
+# Modo avancado: estas (e so estas) janelas de comando ficam liberadas. Enter nelas roda o que
+# foi digitado, entao sempre pede o "Sim" mostrando o comando (``tools/pilot_tools.py``).
+PROCESSOS_DE_COMANDO: frozenset[str] = frozenset(
+    {
+        "cmd.exe",
+        "powershell.exe",
+        "pwsh.exe",
+        "windowsterminal.exe",
+        "wt.exe",
+        "openconsole.exe",
+        "conhost.exe",
+    }
+)
+TITULOS_DE_COMANDO: frozenset[str] = frozenset({"executar", "run"})
+
+
+def janela_de_comando(janela: Janela) -> bool:
+    """Terminal, PowerShell, Prompt de Comando ou a caixa Executar (Win+R)."""
+    if janela.processo.lower() in PROCESSOS_DE_COMANDO:
+        return True
+    titulo = _sem_acento(janela.titulo).strip()
+    if titulo in TITULOS_DE_COMANDO:
+        return True
+    return bool(re.search(r"powershell|prompt de comando|command prompt|\bcmd\.exe\b", titulo))
+
+
+def janela_proibida(janela: Janela, avancado: bool = False) -> bool:
+    """True se o Pilot nunca deve ler nem agir nesta janela (no avancado, menos as de comando)."""
+    if avancado and janela_de_comando(janela):
+        return False
     if janela.processo.lower() in PROCESSOS_PROIBIDOS:
         return True
     titulo = _sem_acento(janela.titulo).strip()
@@ -279,11 +307,15 @@ class TeclaInvalida(ValueError):
     """Tecla desconhecida ou proibida (a mensagem ja e a frase para a IA)."""
 
 
-def normalizar_teclas(combo: str) -> list[str]:
+def normalizar_teclas(combo: str, avancado: bool = False) -> list[str]:
     """'Control + Shift + T' -> ['ctrl', 'shift', 't'] (modificadores primeiro, na ordem).
 
+    Args:
+        combo: a tecla ou o atalho falado/escrito.
+        avancado: Modo Pilot avancado (aceita a tecla Windows, ex.: win+r).
+
     Raises:
-        TeclaInvalida: tecla Windows, tecla desconhecida ou combinacao vazia.
+        TeclaInvalida: tecla Windows (fora do avancado), desconhecida ou combinacao vazia.
     """
     texto = _sem_acento(str(combo or "")).strip()
     for longo, curto in (("page up", "pageup"), ("page down", "pagedown")):
@@ -294,17 +326,23 @@ def normalizar_teclas(combo: str) -> list[str]:
     teclas: list[str] = []
     for parte in partes:
         if parte in _TECLA_WINDOWS:
-            raise TeclaInvalida(
-                "Por segurança, não aperto atalhos com a tecla Windows (abrem o Executar e o "
-                "sistema)."
-            )
+            if not avancado:
+                raise TeclaInvalida(
+                    "Por segurança, não aperto atalhos com a tecla Windows (abrem o Executar e "
+                    "o sistema). Isso só vale no Modo Pilot avançado."
+                )
+            parte = "win"
         tecla = _APELIDOS.get(parte, parte)
-        if tecla not in _TECLAS and not (len(tecla) == 1 and tecla.isascii() and tecla.isalnum()):
+        if (
+            tecla != "win"
+            and tecla not in _TECLAS
+            and not (len(tecla) == 1 and tecla.isascii() and tecla.isalnum())
+        ):
             raise TeclaInvalida(f"Não conheço a tecla {parte!r}.")
         if tecla not in teclas:
             teclas.append(tecla)
-    mods = [t for t in _MODIFICADORES if t in teclas]
-    resto = [t for t in teclas if t not in _MODIFICADORES]
+    mods = [t for t in (*_MODIFICADORES, "win") if t in teclas]
+    resto = [t for t in teclas if t not in (*_MODIFICADORES, "win")]
     if len(resto) > 1:
         raise TeclaInvalida("Aperto uma tecla por vez, com Ctrl, Shift ou Alt se precisar.")
     combinacao = mods + resto
@@ -315,6 +353,8 @@ def normalizar_teclas(combo: str) -> list[str]:
 
 def codigo_da_tecla(tecla: str) -> int:
     """Codigo virtual do Windows (VK) de uma tecla ja normalizada."""
+    if tecla == "win":
+        return 0x5B
     if tecla in _TECLAS:
         return _TECLAS[tecla]
     return ord(tecla.upper())
@@ -330,6 +370,8 @@ class _Estado:
     ultima_acao: float = 0.0
     parado_por: str = ""
     interrompido: bool = False  # o senhor mexeu o mouse: nada ate ele falar de novo
+    avancado: bool = False  # Win+R e janelas de comando liberadas (cada Enter pede o Sim)
+    comandos: dict[int, str] = field(default_factory=dict)  # digitado desde o ultimo Enter
     janelas_lidas: set[int] = field(default_factory=set)
     mostrados: dict[int, list[Controle]] = field(default_factory=dict)
 
@@ -338,7 +380,15 @@ MSG_LIGADO = (
     "Modo Pilot ligado. Diga o que fazer no PC. Para me parar, aperte Esc duas vezes ou mexa o "
     "mouse. Ele desliga sozinho depois de 5 minutos parado."
 )
+MSG_LIGADO_AVANCADO = (
+    "Modo Pilot avançado ligado: também uso o Win+R e o PowerShell, e cada comando pede o seu "
+    "Sim numa janela antes de rodar. Esc duas vezes ou mexer o mouse me param."
+)
 MSG_DESLIGADO = "Modo Pilot desligado."
+MSG_ENTER_COMANDO = (
+    "Numa janela de comando eu não quebro linha: digite um comando por vez e aperte enter "
+    "(pedindo o Sim do senhor)."
+)
 MSG_ESTA_DESLIGADO = (
     "O Modo Pilot está desligado. Para clicar e digitar no PC, o senhor precisa pedir com a "
     "própria voz: 'liga o modo pilot'."
@@ -401,14 +451,25 @@ class Pilot:
                 self._desligar_sem_trava()
             return self._estado.ligado
 
-    def ligar(self) -> str:
+    def ligar(self, avancado: bool = False) -> str:
         with self._trava:
             agora = self._relogio()
-            self._estado = _Estado(ligado=True, usado_em=agora)
+            self._estado = _Estado(ligado=True, usado_em=agora, avancado=bool(avancado))
         self._iniciar_vigia()
         self._avisar(True)
-        logger.info("modo pilot ligado")
-        return MSG_LIGADO
+        logger.info("modo pilot ligado%s", " (avancado)" if avancado else "")
+        return MSG_LIGADO_AVANCADO if avancado else MSG_LIGADO
+
+    @property
+    def avancado(self) -> bool:
+        """Ligado no modo avancado (Win+R e janelas de comando)."""
+        with self._trava:
+            return self._estado.ligado and self._estado.avancado
+
+    def comando_pendente(self, janela: Janela) -> str:
+        """O que o Pilot digitou nesta janela de comando desde o ultimo Enter."""
+        with self._trava:
+            return self._estado.comandos.get(janela.hwnd, "")
 
     def desligar(self) -> str:
         with self._trava:
@@ -547,7 +608,7 @@ class Pilot:
                 if alvo
                 else "Não achei a janela da frente."
             )
-        if self.backend.meu_processo(janela) or janela_proibida(janela):
+        if self.backend.meu_processo(janela) or janela_proibida(janela, self.avancado):
             return None, MSG_JANELA_PROIBIDA.format(titulo=janela.titulo[:60] or janela.processo)
         return janela, ""
 
@@ -660,7 +721,14 @@ class Pilot:
         foco = self.backend.foco()
         if foco is not None and (foco.senha or campo_secreto(foco.nome)):
             return "O campo selecionado é de senha ou código: não digito isso. O senhor digita."
+        comando = janela_de_comando(janela)
+        if comando and ("\n" in texto or "\r" in texto):
+            return MSG_ENTER_COMANDO
         self.backend.escrever(texto[:MAX_TEXTO_DIGITADO], self._cancelado)
+        if comando:
+            with self._trava:
+                atual = self._estado.comandos.get(janela.hwnd, "")
+                self._estado.comandos[janela.hwnd] = (atual + texto)[-MAX_TEXTO_DIGITADO:]
         self._agiu()
         motivo = self.tomar_parada()
         if motivo:
@@ -677,6 +745,9 @@ class Pilot:
         if "esc" in teclas:
             self._nosso_esc_ate = time.monotonic() + 0.6  # nosso Esc nao conta como "pare"
         self.backend.apertar(teclas)
+        if janela is not None and teclas[-1:] == ["enter"]:
+            with self._trava:
+                self._estado.comandos.pop(janela.hwnd, None)
         self._agiu()
         onde = f" em {janela.titulo[:60]}" if janela is not None else ""
         return f"Apertei {'+'.join(teclas)}{onde}."
