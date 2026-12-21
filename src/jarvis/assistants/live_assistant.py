@@ -17,7 +17,7 @@ from google import genai
 from google.genai import types
 
 from jarvis import avisos, mudo, tela
-from jarvis.assistants import aprendizado_ativacao, buffer_fala
+from jarvis.assistants import aprendizado_ativacao, buffer_fala, voz_dono
 from jarvis.assistants.ativacao import (
     DetectorOpenWakeWord,
     ErroAtivacao,
@@ -272,6 +272,9 @@ class LiveAssistant:
         self._ativacao: PortaoAtivacao | None = None
         self._ativacao_acordada = False  # janela aberta quando a sessao anterior terminou
         self._ativacao_chamada = False  # ele puxou conversa antes de o portao existir
+        # Voz do dono: verificador carregado uma vez (None = sem cadastro ou desligado).
+        self._voz: voz_dono.VerificadorVoz | None = None
+        self._voz_carregada = False
         # Retomada de sessao: handle mais recente dado pelo Google e o pedido de renovacao.
         self._handle_retomada: str | None = None
         self._renovar_ate: float | None = None
@@ -715,7 +718,7 @@ class LiveAssistant:
                     if portao is not None:
                         portao.reiniciar()
                     if ativacao is not None:
-                        if ativacao.acordado:
+                        if ativacao.acordado or ativacao.verificando:
                             await self._ativacao_dormiu(session, ativacao, desligar=True)
                         await self._manter_viva(session)
                         continue  # mudo + ativacao: so o silencio que mantem a sessao viva
@@ -733,14 +736,32 @@ class LiveAssistant:
                 if ativacao is not None:
                     pedacos, evento = await asyncio.to_thread(ativacao.processar, ouvido, pedacos)
                     self._aprender(evento, ativacao)
-                    if evento in ("acordou", "renovou"):
+                    if evento == "verificando":
                         logger.info(
-                            "palavra de ativação: %s (nota %s)",
-                            "ouvindo" if evento == "acordou" else "ouvida de novo",
+                            "palavra de ativação: ouvida (nota %s); conferindo a voz",
                             "?" if ativacao.nota is None else f"{ativacao.nota:.2f}",
                         )
                         if self.settings.bip_ativacao:
                             tocar_bip()
+                        self._notify_optional("on_state", "listening")
+                    elif evento == "recusou":
+                        logger.info(
+                            "palavra de ativação: recusada, não é a voz do senhor (voz %s)",
+                            self._nota_voz(),
+                        )
+                        self._notify_optional("on_level", 0.0)
+                        self._notify_optional("on_state", "idle")
+                    elif evento in ("acordou", "renovou"):
+                        if ativacao.confere_voz and evento == "acordou":
+                            logger.info("palavra de ativação: ouvindo (voz %s)", self._nota_voz())
+                        else:
+                            logger.info(
+                                "palavra de ativação: %s (nota %s)",
+                                "ouvindo" if evento == "acordou" else "ouvida de novo",
+                                "?" if ativacao.nota is None else f"{ativacao.nota:.2f}",
+                            )
+                            if self.settings.bip_ativacao:
+                                tocar_bip()
                         if evento == "acordou":
                             self._notify_optional("on_state", "listening")
                     elif evento == "chamado":
@@ -829,6 +850,7 @@ class LiveAssistant:
                 self.settings.modo_ativacao,
                 "sim" if self._coletor is not None else "não",
             )
+        verificador = await self._carregar_voz()
         ativacao = PortaoAtivacao(
             self._detector,
             CHUNK / MIC_RATE,
@@ -836,6 +858,7 @@ class LiveAssistant:
             ocupado=self._ocupado_na_conversa,
             teto_s=self.settings.teto_conversa_s,
             relogio=self._clock,
+            verificador=None if verificador is None else verificador.e_dono,
         )
         self._ultimo_envio = self._clock()
         if self._ativacao_acordada:  # renovou no meio da conversa: a janela continua aberta
@@ -848,6 +871,34 @@ class LiveAssistant:
             ativacao.chamar()
         return ativacao
 
+    async def _carregar_voz(self) -> voz_dono.VerificadorVoz | None:
+        """Verificador da voz do dono (uma vez); None sem cadastro, desligado ou com erro."""
+        if self._voz_carregada:
+            return self._voz
+        self._voz_carregada = True
+        if not self.settings.voz_dono:
+            logger.info("voz do dono: desligada (JARVIS_VOZ_DONO)")
+            return None
+        try:
+            self._voz = await asyncio.to_thread(
+                voz_dono.VerificadorVoz.carregar, None, self.settings.limiar_voz
+            )
+        except voz_dono.ErroVoz as erro:
+            logger.error("voz do dono desligada: %s", erro)
+            return None
+        except Exception:  # noqa: BLE001 - sem verificacao, a palavra segue como antes
+            logger.warning("voz do dono desligada", exc_info=True)
+            return None
+        if self._voz is None:
+            logger.info("voz do dono: sem cadastro (python -m jarvis.cadastrar_voz)")
+        else:
+            logger.info("voz do dono: ligada (limiar %.2f)", self._voz.limiar)
+        return self._voz
+
+    def _nota_voz(self) -> str:
+        nota = None if self._voz is None else self._voz.ultima_nota
+        return "curta demais para julgar" if nota is None else f"{nota:.2f}"
+
     def _aprender(self, evento: str, ativacao: PortaoAtivacao) -> None:
         """Passa o que aconteceu ao aprendizado da palavra (nunca derruba o microfone)."""
         coletor = self._coletor
@@ -857,10 +908,11 @@ class LiveAssistant:
         try:
             if evento == "acordou" and trecho is not None:
                 info = dict(getattr(self._detector, "ultima_info", {}) or {})
-                coletor.disparo(trecho(), info)
+                disparo = ativacao.trecho_disparo
+                coletor.disparo(trecho() if disparo is None else disparo, info)
             elif evento == "dormiu":
                 coletor.dormiu()
-            elif not ativacao.acordado and trecho is not None:
+            elif not ativacao.acordado and not ativacao.verificando and trecho is not None:
                 coletor.fundo(trecho)
         except Exception:  # noqa: BLE001 - aprender nunca atrapalha a conversa
             logger.debug("falha no aprendizado da ativação", exc_info=True)

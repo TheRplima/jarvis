@@ -240,6 +240,10 @@ class Settings:
     aprender_ativacao: bool = True
     modo_ativacao: str = "pessoal"
     limiar_pessoal: float = 0.0
+    # Voz do dono (veja jarvis.assistants.voz_dono): com o cadastro feito, a palavra so acorda
+    # o Jarvis se a voz for a do senhor (a TV nao). Limiar 0 = o calibrado no cadastro.
+    voz_dono: bool = True
+    limiar_voz: float = 0.0
     # Jeito de falar (veja jarvis.personalidades). Padrao: o mordomo.
     personalidade: str = "mordomo"
     user_name: str = ""  # opcional: "assistente pessoal do <nome>"; vazio = generico
@@ -355,6 +359,8 @@ class Settings:
         modo_ativacao = fontes.valor("JARVIS_ATIVACAO_MODO", cls.modo_ativacao).strip().lower()
         if modo_ativacao not in ("pessoal", "verificar"):
             modo_ativacao = cls.modo_ativacao
+        voz_dono_env = fontes.valor("JARVIS_VOZ_DONO")
+        voz_dono = voz_dono_env.lower() in _YES if voz_dono_env else cls.voz_dono
         fone_env = fontes.valor("JARVIS_FONE")
         if fone_env:
             fone = fone_env.lower() in _YES
@@ -390,6 +396,8 @@ class Settings:
             aprender_ativacao=aprender,
             modo_ativacao=modo_ativacao,
             limiar_pessoal=fontes.decimal("JARVIS_LIMIAR_PESSOAL", cls.limiar_pessoal, 0.0, 0.95),
+            voz_dono=voz_dono,
+            limiar_voz=fontes.decimal("JARVIS_LIMIAR_VOZ", cls.limiar_voz, 0.0, 0.9),
             personalidade=personalidade,
             elevenlabs_api_key=fontes.valor("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=fontes.valor("ELEVENLABS_VOICE_ID"),
