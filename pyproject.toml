@@ -43,6 +43,8 @@ dev = ["pytest", "ruff"]
 ativacao = ["openwakeword>=0.6,<0.7", "onnxruntime>=1.16,<2"]
 # Olhar pela camera (webcam): OpenCV sem janelas, so para tirar a foto.
 camera = ["opencv-python-headless>=4.10,<6"]
+# Modo Pilot: clicar e digitar no PC pela UI Automation do Windows.
+pilot = ["uiautomation>=2.0.20,<3; sys_platform == 'win32'"]
 
 [project.scripts]
 jarvis = "jarvis.__main__:main"

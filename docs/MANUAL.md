@@ -99,6 +99,7 @@ Fale normalmente, como falaria com uma pessoa. Cada grupo precisa da permissão 
 | **Spotify** (conectado) | "Toca Legião Urbana." / "O que está tocando?" / "Põe Evidências na fila." | Lembretes, anotações e som |
 | **Tela** | "Olha minha tela: que erro é esse?" / "Isso aqui é golpe?" (ou clique no **olho**) | Olhar a tela |
 | **Câmera** | "Olha pela câmera: o que é isso que estou segurando?" / "Tem alguém na sala?" | Olhar pela câmera |
+| **Modo Pilot** | "Liga o modo pilot" e depois "abre a calculadora e soma 12 com 30" / "no Chrome, pesquisa previsão do tempo" / "desliga o modo pilot" | Modo Pilot |
 
 Pedir algo desligado não faz nada de errado: ele avisa "Essa ação está desligada nas
 permissões".
@@ -121,6 +122,7 @@ Engrenagem > **Permissões**. **Tudo começa desligado.** A mudança vale na hor
 | **Lembretes, anotações e som** | Lembretes, timers, anotações, volume, música e Spotify. |
 | **Olhar a tela** | Ver a sua tela só quando você pede, para explicar o que aparece. Nada é gravado. |
 | **Olhar pela câmera** | Tirar uma foto pela webcam só quando você pede. Nada é gravado; a foto vai para a IA do Google. Precisa de `pip install -e .[camera]`. |
+| **Modo Pilot** | Clicar, digitar e apertar teclas no PC quando você liga o modo por voz. Esc duas vezes ou mexer o mouse para; desliga sozinho após 5 minutos parado. Excluir, enviar, comprar e Enter que envia pedem o seu Sim numa janela. Nunca mexe em terminal, PowerShell, Registro, cofres de senha, editores de código nem digita senhas. O que aparece nas janelas vai para a IA do Google. Precisa de `pip install -e .[pilot]`. |
 | **Outros discos** | Mexer fora das suas pastas pessoais (disco `D:`, pendrive). Desligado, só a sua pasta de usuário. |
 
 **Sempre bloqueado** (não tem como ligar): arquivos de chave e senha, pastas do Windows,

@@ -10,6 +10,22 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
+- **Modo Pilot**: o Jarvis clica, digita e aperta teclas no PC pelo senhor. Liga por voz
+  ("liga o modo pilot"), com a permissão "Modo Pilot" ligada na engrenagem (desligada por
+  padrão), e desliga sozinho depois de 5 minutos parado; um selo "modo pilot · Esc 2x para
+  parar" fica no topo da janela. O próprio Gemini Live pilota com quatro ações novas:
+  `pilot_ver_janela` (controles da janela numerados, pela UI Automation do Windows),
+  `pilot_clicar`, `pilot_digitar` e `pilot_teclas`, mais `modo_pilot` para ligar/desligar.
+  Travas no código: Esc duas vezes para e desliga; mexer o mouse entre duas ações para; no
+  máximo 30 ações por fala; nunca digita em campo de senha; nunca lê nem age em terminal,
+  PowerShell, Executar, Registro, Gerenciador de Tarefas, cofres de senha, editores de código e
+  na janela do Jarvis; atalhos com a tecla Windows recusados; clicar em excluir/enviar/comprar/
+  pagar/instalar/aceitar, Enter que envia mensagem, Alt+F4, Ctrl+W e Delete pedem o "Sim" numa
+  janela do Windows; digitar no navegador depois de ler arquivo ou outra janela também pede.
+  O que aparece na janela conta como conteúdo de fora (a barreira contra prompt injection vale)
+  e ligar o modo depois de ler conteúdo de fora é recusado. Não pode ser agendado. Precisa do
+  extra `pip install -e ".[pilot]"`. Adaptado do OpenUltron (Apache 2.0).
+
 - **Voz do dono**: com a palavra de ativação ligada e a voz cadastrada, a palavra só acorda o
   Jarvis quando quem chamou foi o senhor; a TV, um vídeo ou uma visita dizendo "Jarvis" não
   abrem conversa. Depois da palavra (o bip continua na hora), ele segura ~1,5 s do pedido,

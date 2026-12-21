@@ -53,6 +53,12 @@ NAO_AGENDAVEIS: frozenset[str] = frozenset(
         "current_time",
         "desfazer",
         "avaliar_ativacao",
+        # Modo Pilot: so ao vivo, com o senhor olhando (Esc 2x / mouse para)
+        "modo_pilot",
+        "pilot_ver_janela",
+        "pilot_clicar",
+        "pilot_digitar",
+        "pilot_teclas",
     }
 )
 # Resultado e conteudo de fora: vai ao modelo para resumir (nao e lido como frase pronta).

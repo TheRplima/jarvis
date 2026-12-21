@@ -74,6 +74,7 @@ def test_aba_permissoes_mostra_tudo_desligado_e_salva_na_hora(
         "nexus",
         "casa",
         "memoria",
+        "pilot",
     ):
         assert not _checado(m, f"#cfg-perm-{chave}")
         assert m.pg.get_attribute(f"#cfg-perm-{chave}", "role") == "switch"
@@ -193,6 +194,7 @@ def test_assistente_passo_permissoes_ligar_e_concluir(
         "nexus",
         "casa",
         "memoria",
+        "pilot",
     ):
         assert not _checado(m, f"#assist-perm-{chave}")
     m.pg.click("label[for='assist-perm-arquivos-ler_gravar']")

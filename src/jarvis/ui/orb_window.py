@@ -23,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from jarvis import atualizacao, camera, tela
+from jarvis import atualizacao, camera, pilot, tela
 from jarvis.assistants.observer import Speaker, State
 from jarvis.config import pasta_pacote
 from jarvis.errors import ConfigError
@@ -189,6 +189,7 @@ class OrbWindow:
         self._api._ligar(janela=self)
         tela.definir_aviso(self.on_olhando_tela)  # "olhando a tela…" enquanto captura
         camera.definir_aviso(self.on_olhando_camera)  # "olhando pela câmera…"
+        pilot.PILOT.definir_aviso(self.on_pilot)  # selo "modo pilot" enquanto ligado
         self._wake = threading.Event()
         threading.Thread(target=self._dispatch_loop, name="orb-js", daemon=True).start()
         self._window: Any = webview.create_window(
@@ -291,6 +292,10 @@ class OrbWindow:
             f"window.jarvis.olhandoTela({json.dumps(bool(ativo))}, "
             f"{json.dumps('olhando pela câmera…')})"
         )
+
+    def on_pilot(self, ligado: bool) -> None:
+        """Mostra (True) ou tira (False) o selo "modo pilot · Esc 2x para parar"."""
+        self._enqueue(f"window.jarvis.pilot({json.dumps(bool(ligado))})")
 
     def on_aviso_chave(self, message: str) -> None:
         """A chave do Google parou de funcionar: a janela mostra o aviso "Atualizar chave"."""
