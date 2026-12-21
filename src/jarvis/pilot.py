@@ -646,8 +646,8 @@ class Pilot:
             return "O campo selecionado é de senha ou código: não digito isso. O senhor digita."
         self.backend.escrever(texto[:MAX_TEXTO_DIGITADO])
         self._agiu()
-        onde = controle.nome[:40] if controle is not None else "o campo selecionado"
-        return f"Digitei em {onde} ({janela.titulo[:60]})."
+        onde = f"em {controle.nome[:40]!r}" if controle is not None else "no campo selecionado"
+        return f"Digitei {onde} ({janela.titulo[:60]})."
 
     def apertar(self, janela: Janela | None, teclas: list[str]) -> str:
         recusa = self._pode_agir()
